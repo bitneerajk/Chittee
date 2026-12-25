@@ -1,0 +1,67 @@
+/* Where accounts and results are kept. The page asks Store and does not care which one is in use:
+   server  the PracticeExams server (email and password, PostgreSQL)
+   claude  the page hosted on claude.ai (signed-in viewer, shared database)
+   local   this browser only (no shared leaderboard) */
+const Store = (() => {
+  const G = window.Engine, uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+  const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]);
+  const shortName = n => { const p = n.trim().split(/\s+/), i = p.length > 1 && p[p.length - 1].match(/\p{L}/u); return p[0] + (i ? ' ' + i[0].toUpperCase() + '.' : ''); };
+  const best = (l, exam) => l.filter(a => a.mode === 'exam' && a.exam === exam).sort((a, b) => b.s - a.s || a.t - b.t)[0];
+  /* papers made in the browser: marked here from the seed */
+  const result = (run, ans, used) => { const E = G.exam(run.exam), cw = E.mark(E.paper(run.seed), ans); return { id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, d: Date.now(), cw, s: E.score(cw), t: Math.round(used.reduce((a, b) => a + (b || 0), 0)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
+  const browser = io => ({
+    me: null,
+    async signup({ name }) { this.me = { name, reg: {}, att: [], run: null }; await io.put('profile', { name, reg: {} }); },
+    async enrol(exam) { const reg = { ...this.me.reg, [exam]: Date.now() }; await io.put('profile', { name: this.me.name, reg }); this.me.reg = reg; },
+    async start(exam, mode) { const run = { id: uid(), exam, seed: newSeed(), v: G.VERSION, mode, t0: Date.now() }; this.me.run = run; return { run, paper: G.exam(exam).paper(run.seed) }; },
+    async resume() { const r = this.me.run; return r.v === G.VERSION ? G.exam(r.exam).paper(r.seed) : null; },
+    save(run) { return io.put('run', { run }); },
+    async finish(run, ans, used) { const a = result(run, ans, used); await io.put('a-' + a.id, a); this.me.att.push(a); this.me.run = null; await io.put('run', { run: null }); await io.score(this.me); return a.id; },
+    async drop() { this.me.run = null; await io.put('run', { run: null }); },
+    async review(id) { const a = this.me.att.find(x => x.id === id); return a && a.v === G.VERSION ? { paper: G.exam(a.exam).paper(a.seed), ans: [...a.ans].map(c => c === '-' ? null : +c) } : null; },
+    board: exam => io.board(exam), async remove() { await io.clear(this.me); this.me = null; }
+  });
+  /* records saved before there was a list of exams belong to the first one */
+  const FIRST = 'sainik-9', tag = r => r && { exam: FIRST, ...r };
+  const unpack = docs => { const p = docs.profile; return p ? { name: p.name, reg: typeof p.reg === 'object' && p.reg ? p.reg : p.reg ? { [FIRST]: p.reg } : {}, run: tag(docs.run?.run) || null, att: Object.keys(docs).filter(k => k.startsWith('a-')).map(k => tag(docs[k])).sort((a, b) => a.d - b.d) } : null; };
+
+  async function claude() {
+    const db = await wait(window.claude.use('db'), 12000), user = db && await wait(window.claude.use('user'), 12000);
+    if (!db || !user) return null;
+    const id = await wait(user.id(), 8000); if (!id) return null;
+    const mine = 'data/users/' + id, clean = o => JSON.parse(JSON.stringify(o));
+    const snap = await wait(db.collection(mine).get(), 10000); if (!snap) return null;
+    const docs = {}; snap.docs.forEach(d => docs[d.id] = clean(d.data()));
+    let chain = Promise.resolve();
+    const s = browser({
+      put(k, v) { const w = chain.then(() => db.doc(mine + '/' + k).set(clean(v))); chain = w.catch(() => {}); return w; },
+      async score(m) { const all = {}; for (const a of m.att) { const b = best(m.att, a.exam); if (b) all[a.exam] = { s: b.s, t: b.t }; } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
+      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return { name: v.name, s: b?.s, t: b?.t, me: d.id === id }; }).filter(x => typeof x.s === 'number' && typeof x.t === 'number'); },
+      async clear(m) { await db.doc('scores/' + id).delete().catch(() => {}); for (const a of m.att) await db.doc(mine + '/a-' + a.id).delete(); await db.doc(mine + '/run').delete(); await db.doc(mine + '/profile').delete(); }
+    });
+    s.mode = 'claude'; s.me = unpack(docs); return s;
+  }
+  function local() {
+    const K = 'practiceexams-v1'; let d = {}; try { d = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
+    const w = () => { try { localStorage.setItem(K, JSON.stringify(d)); } catch {} };
+    const s = browser({ async put(k, v) { d[k] = JSON.parse(JSON.stringify(v)); w(); }, async score() {}, async board(exam) { const b = s.me && best(s.me.att, exam); return b ? [{ name: shortName(s.me.name), s: b.s, t: b.t, me: true }] : []; }, async clear() { d = {}; w(); } });
+    s.mode = 'local'; s.me = unpack(d); return s;
+  }
+  async function server() {
+    const call = async (m, u, b) => { const r = await fetch('api/' + u, { method: m, headers: { 'content-type': 'application/json' }, body: b && JSON.stringify(b) }); const j = await r.json().catch(() => null); if (!r.ok || !j) throw Error(j?.error || 'The server could not be reached. Try again.'); return j; };
+    let first; try { first = await call('GET', 'me'); } catch { return null; } if (!('me' in first)) return null;
+    let paper = null;
+    return { mode: 'server', me: first.me,
+      async signup(f) { this.me = (await call('POST', 'signup', f)).me; }, async signin(f) { this.me = (await call('POST', 'signin', f)).me; }, async signout() { await call('POST', 'signout', {}); this.me = null; },
+      async enrol(exam) { this.me.reg = (await call('POST', 'enrol', { exam })).reg; },
+      async start(exam, mode) { const r = await call('POST', 'tests', { exam, mode }); this.me.run = r.run; paper = r.paper; return r; },
+      async resume() { return (await call('GET', 'tests/' + this.me.run.id)).paper; },
+      save(run) { return call('PUT', 'tests/' + run.id, { state: run }); },
+      async finish(run, ans, used) { const a = (await call('POST', 'tests/' + run.id + '/finish', { ans, used })).attempt; this.me.att.push(a); this.me.run = null; return a.id; },
+      async drop() { await call('DELETE', 'tests/' + this.me.run.id); this.me.run = null; },
+      review: id => call('GET', 'tests/' + id), board: async exam => (await call('GET', 'board/' + exam)).board,
+      async remove(f) { await call('POST', 'remove', f); this.me = null; } };
+  }
+  return { async open() { return (window.claude?.use ? await claude().catch(() => null) : await server()) || local(); } };
+})();

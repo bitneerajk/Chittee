@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PracticeExams</title>
+<meta name="claude:search" content="PracticeExams is a website for practising entrance and competitive exams. A student creates an account, chooses an exam from the list and takes practice tests. A question engine builds a new full-length paper for every test, starting with Sainik School Class 9. Tests are taken in Exam mode or Learn mode with a timer on each question, and gets subject scores, step-by-step solutions and a leaderboard rank. Dark blue high-tech look with answer bubbles joined like a neural network. Also called a mock test portal, online test series or CBT simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&display=swap">
+<style>
+/* One dark palette in both themes. */
+:root{color-scheme:dark;--bg:#070c18;--panel:#0d1528;--raise:#14203a;--line:#26365a;--ink:#ebf1ff;--soft:#a3b3d3;--pen:#5b9bff;--onpen:#04122e;--cy:#43e5da;--good:#4be3a0;--goodt:#0e2f2a;--bad:#ff7d8c;--badt:#331a2a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:650;letter-spacing:-.02em;text-wrap:balance}h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:clamp(23px,2.6vw,29px)}h3{font-size:19px}
+p{margin:0;max-width:66ch}a{color:var(--pen)}small,.s{font-size:14px;color:var(--soft)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+button,.btn{font-family:inherit;font-weight:600;font-size:16px;line-height:1.2;min-height:44px;padding:10px 18px;border-radius:9px;border:1px solid #3c5283;background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button:hover:not(:disabled),.btn:hover{border-color:var(--cy)}button:disabled{opacity:.45;cursor:not-allowed}
+.go{background:var(--pen);color:var(--onpen);border-color:var(--pen)}.go:hover:not(:disabled){background:#82b4ff}
+:focus-visible{outline:2.5px solid var(--cy);outline-offset:2px}
+input,select{font-family:inherit;font-size:16px;line-height:1.3;width:100%;min-height:44px;padding:9px 12px;border:1px solid #3c5283;border-radius:8px;background:var(--bg);color:var(--ink)}label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{text-align:left;font-size:14px;color:var(--soft);font-weight:500}th,td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}.r{text-align:right}.nw{white-space:nowrap}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px clamp(16px,2vw,24px)}
+.b{display:inline-block;width:18px;height:18px;border-radius:50%;border:1.5px solid #4a639b;flex:none}.b.on{background:var(--pen);border-color:var(--pen)}
+.scroll{overflow-x:auto}@media(max-width:600px){table{font-size:13.5px}th{font-size:13px}th,td{padding-right:7px}#net text.l{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}header .in{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px;min-height:62px}
+.logo{font-weight:700;font-size:21px;letter-spacing:-.03em;color:var(--ink);text-decoration:none;display:flex;gap:10px;align-items:center;margin-right:auto;min-height:44px}
+nav{display:flex;gap:0 20px;flex-wrap:wrap}nav a{color:var(--soft);text-decoration:none;font-weight:500;min-height:44px;display:flex;align-items:center;border-bottom:2px solid transparent}nav a:hover{color:var(--ink)}nav a[aria-current]{border-color:var(--cy);color:var(--ink)}
+</style>
+<header id="top"><div class="in"><a class="logo" href="#home"><svg width="34" height="22" viewBox="0 0 34 22" fill="none" stroke="#5b9bff" stroke-width="2" aria-hidden="true"><path d="M6 6L17 16L28 6" stroke="#43e5da"/><circle cx="6" cy="6" r="4" fill="#070c18"/><circle cx="17" cy="16" r="4" fill="#5b9bff"/><circle cx="28" cy="6" r="4" fill="#070c18"/></svg>PracticeExams</a><nav id="nav" aria-label="Main"></nav></div></header>
+<main id="home">
+<style>
+.hero{position:relative;overflow:hidden;background:linear-gradient(180deg,#0b1a3d,#070c18)}
+.hero>svg{display:block;max-width:1180px;width:100%;height:auto;margin:clamp(24px,3vw,40px) auto 0}
+.hero .in{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+.hero h1{font-size:clamp(38px,5.4vw,64px);font-weight:700;letter-spacing:-.04em;line-height:1}.hero p{font-size:18px;margin:18px 0 24px;max-width:44ch;color:#cdd9f3}
+.cd{display:flex;gap:14px;align-items:center;font-weight:500;line-height:1.35}.cd b{font-size:clamp(46px,6vw,68px);line-height:1;font-weight:700;letter-spacing:-.05em;color:var(--cy)}
+.auth{background:#0b1224;border:1px solid #38508a;border-radius:16px;padding:24px}.auth form{display:grid;gap:13px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:10px;padding:4px;margin-bottom:16px}.tabs button{border:0;border-radius:7px;color:var(--soft)}.tabs button[aria-pressed=true]{background:var(--raise);color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;margin:0}.chk input{width:22px;min-height:22px;flex:none;margin:0;accent-color:var(--pen)}
+.err{color:var(--bad);font-weight:600}
+@media(max-width:800px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band hero"><div class="in">
+<div><h1>A new practice paper every time you sit down</h1><p>Create an account, choose your exam and start. Our question engine builds a full-length paper in that exam's pattern, with a timer on every question and a worked solution for each answer.</p></div>
+<div class="auth" id="auth"></div></div><svg id="net" aria-hidden="true"></svg></section>
+<style>
+.demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(24px,4vw,64px);align-items:start}.demo .pick{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.pick button[aria-pressed=true]{background:var(--raise);border-color:var(--cy)}
+@media(max-width:800px){.demo{grid-template-columns:minmax(0,1fr)}}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 28px;margin:24px 0 0;padding:0;list-style:none}.how li{border-top:2px solid var(--pen);padding-top:14px}.how p{margin-top:8px;color:var(--soft)}@media(max-width:860px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.how{grid-template-columns:minmax(0,1fr)}}
+.exl{display:grid;gap:18px}.exl article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px clamp(20px,4vw,56px)}.exl dl{margin:0}.exl .row{grid-column:1/-1;margin-top:10px}@media(max-width:760px){.exl article{grid-template-columns:minmax(0,1fr)}.exl dl{margin-top:8px}}
+footer{border-top:1px solid var(--line)}
+</style>
+<section class="band"><div class="in demo"><div><h2>Try the question engine</h2><p style="margin-top:12px;color:var(--soft)">Pick a subject and ask for a question. Mathematics and Intelligence questions are worked out from fresh numbers each time. The other subjects draw on fact lists written topic by topic.</p><div class="pick" id="dpick"></div><button class="go" data-a="demoNew">New question</button></div><div class="box" id="demo"></div></div></section>
+<section class="band" style="background:var(--panel)"><div class="in"><h2>From choosing an exam to seeing your rank</h2><ol class="how"><li><h3>Choose an exam</h3><p>Pick from the list after you log in. See its pattern, marks and timing first.</p></li><li><h3>Take a test</h3><p>Exam mode gives you a rank. Learn mode shows each answer and its solution.</p></li><li><h3>Review every answer</h3><p>See how each question is solved and which topics to revise.</p></li><li><h3>Track your progress</h3><p>Compare your score in each subject and your place on the leaderboard.</p></li></ol></div></section>
+</main>
+<main id="app" class="band" hidden></main>
+<footer class="band"><div class="in"><p class="s">PracticeExams is independent and is not connected with any exam authority. Always check exam dates and rules with the official source.</p><p class="s" id="where" style="margin-top:8px"></p></div></footer>
+<dialog id="dlg"></dialog>
+<style>
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:24px 0 30px}.figs div{background:var(--panel);padding:16px 18px;font-size:15px;color:var(--soft)}.figs b{display:block;font-size:clamp(28px,4vw,42px);line-height:1.1;letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+@media(max-width:620px){.figs{grid-template-columns:1fr 1fr}}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:30px clamp(24px,4vw,48px);align-items:start}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.sub{padding:13px 0;border-top:1px solid var(--line)}.sub .bs{display:flex;justify-content:space-between;gap:2px;margin-top:8px}.sub .b{width:clamp(10px,3.4vw,18px);height:auto;aspect-ratio:1;flex:0 1 auto}.sub .b:nth-child(5){position:relative}.sub .b:nth-child(5)::after{content:"";position:absolute;left:calc(100% + clamp(0px,.35vw,4px));top:-6px;bottom:-6px;width:2px;background:var(--cy)}
+.tip{background:linear-gradient(135deg,#143064,#0f4652);border-radius:14px;padding:20px 22px;margin-bottom:24px;display:grid;gap:10px;justify-items:start}
+.item{padding:14px 0;border-top:1px solid var(--line);display:grid;gap:8px;justify-items:start}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 20px;margin:16px 0}dt{color:var(--soft)}dd{margin:0;font-weight:500}
+.me td{background:var(--raise);font-weight:600}
+.md{border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:9px;justify-items:start;background:var(--panel)}.md+.md{margin-top:12px}
+.tst{max-width:820px;margin:auto}.strip{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0}.strip span{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:11px;line-height:1;font-weight:700;color:var(--bg)}.strip .an{background:var(--pen);border-color:var(--pen)}.strip .ok{background:var(--good);border-color:var(--good)}.strip .no{background:var(--bad);border-color:var(--bad)}.strip .bl{background:var(--line)}.strip .cu{border:2.5px solid var(--cy)}
+.clk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin:0 0 20px}#clk{font-size:44px;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1;min-width:2em}.low #clk{color:var(--bad)}.bar{height:8px;border-radius:4px;background:var(--raise);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pen),var(--cy))}.low .bar i{background:var(--bad)}
+.secs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.secs button{font-size:14px;padding:6px 12px}
+.q{font-size:20px;line-height:1.45;margin:10px 0 18px;white-space:pre-line;max-width:62ch}.pass{background:var(--raise);border-radius:10px;padding:14px 16px;margin:12px 0}
+.fig{display:block;width:min(300px,100%);height:auto;margin:0 0 18px;color:var(--ink);--bg:#070c18;--line:#2f5fae}.fig text{font:500 13px Geist,system-ui,sans-serif;fill:currentColor}.mini{display:block;width:78px;height:78px;color:var(--ink)}
+.mt{width:auto;min-width:min(420px,100%);margin:0 0 18px;font-size:16px}.mt td{padding:7px 18px 7px 0}
+.opt{display:flex;gap:12px;align-items:center;width:100%;justify-content:flex-start;text-align:left;font-weight:450;margin-bottom:9px;padding:11px 14px;font-size:17px;line-height:1.35;border-color:var(--line);background:var(--panel)}.opt .b{width:27px;height:27px;display:grid;place-items:center;font-size:13px;color:var(--soft);font-weight:700}.opt .b.on{color:var(--onpen)}.opt[aria-pressed=true]{border-color:var(--pen);background:var(--raise)}.opt:disabled{opacity:1;cursor:default}.opt em{margin-left:auto;font-style:normal;font-weight:600;font-size:15px;text-align:right}
+.opt.good{border:2px solid var(--good);background:var(--goodt)}.opt.good .b{background:var(--good);border-color:var(--good);color:#04251a}.opt.good em{color:var(--good)}.opt.bad{border:2px solid var(--bad);background:var(--badt)}.opt.bad .b{background:var(--bad);border-color:var(--bad);color:#2d0a12}.opt.bad em{color:var(--bad)}
+.sol{border:1px solid var(--pen);border-radius:12px;background:var(--panel);padding:18px 20px;margin-top:18px}.steps{margin:12px 0 0;padding-left:24px;max-width:62ch}.steps li{padding:4px 0 4px 4px}.steps li::marker{font-weight:700;color:var(--cy)}
+summary{cursor:pointer;font-weight:600;color:var(--pen);min-height:44px;display:flex;align-items:center}summary::before{content:"+";width:20px;font-size:20px}details[open] summary::before{content:"−"}
+.syl{border-top:1px solid var(--line)}.syl ul{columns:3 240px;margin:0 0 18px;padding-left:20px;color:var(--soft);font-size:15px}.syl li{padding:2px 0;break-inside:avoid}.q u{text-decoration-color:var(--cy);text-decoration-thickness:2px;text-underline-offset:4px}
+.rv{border-top:1px solid var(--line);padding:18px 0}.rv ol.o{list-style:none;padding:0;margin:10px 0}.rv ol.o li{padding:5px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.ok{color:var(--good);font-weight:600}.no{color:var(--bad);font-weight:600}
+dialog{border:1px solid #38508a;border-radius:16px;background:#0b1224;color:var(--ink);padding:24px;width:min(560px,calc(100vw - 32px));max-height:90dvh}dialog::backdrop{background:#02050dcc}dialog h2{margin-bottom:12px}dialog>.row{margin-top:18px}
+</style>
+<script src="facts.js"></script><script src="topics.js"></script><script src="engine.js"></script><script src="exams.js"></script><script src="store.js"></script><script src="app.js"></script>
+</body>
+</html>

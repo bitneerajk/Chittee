@@ -1,0 +1,48 @@
+# PracticeExams
+
+Practice tests for entrance and competitive exams. Students log in, choose an exam from the list and take tests. The question engine builds a new paper for every test. The first exam is Sainik School Class 9 (AISSEE).
+
+## Try it on your computer
+You need Node.js 20 or later.
+
+    npm install
+    npm start
+
+Open http://localhost:3000. Data is kept in the `data` folder until you connect PostgreSQL.
+
+## Put it online (Neon and Render)
+1. Neon: create a project and copy its connection string.
+2. GitHub: push this folder to a new repository. `.gitignore` already leaves out `node_modules` and `data`.
+3. Render: choose New, then Blueprint, and pick the repository. Render reads `render.yaml`.
+4. When Render asks for `DATABASE_URL`, paste the Neon connection string.
+5. Open the Render address. The tables are created on the first start.
+
+## Files
+- `public/exams.js`: the list of exams that students see.
+- `public/engine.js`: builds papers. Mathematics and Intelligence are calculated from templates.
+- `public/topics.js`: Science and Social Science facts, one block for each syllabus topic. Add lines for more variety.
+- `public/facts.js`: English lists and some reasoning lists.
+- `public/app.js`, `public/index.html`: the pages.
+- `public/store.js`: connects the pages to the server.
+- `server.js`: accounts, tests, marking, leaderboard.
+- `test-engine.js`: run `npm test` after every change to the engine or the facts.
+
+## Adding an exam
+1. In `public/engine.js`, add it to `PAPERS`: an id, the total minutes, the sections (name, questions, marks per question) and a function that returns the questions in section order. Time per question is worked out from the marks.
+2. In `public/exams.js`, add an entry with the same id: name, dates, qualifying marks and what each section covers.
+3. Run `npm test` and check a few papers.
+
+Registration, results, ranks and the list pick it up by themselves. The site has no negative marking yet, so an exam that needs it also needs a change to `score` in `engine.js` and to the texts in `app.js`.
+
+## What a Sainik School paper contains
+The syllabus tables are near the end of `engine.js`. Each paper has at least one question from all 34 Mathematics topics, 7 Intelligence topics, 25 Science topics and 23 Social Science topics. English has a passage and 22 of the other 31 topics. `npm test` fails if a topic is missed, if more than 7 of the 50 Mathematics questions are one-step questions, if fewer than 16 are level 3, or if fewer than 26 of the 50 Science and Social Science questions go beyond simple recall.
+
+## Changing the engine
+A test is stored as a seed, and the engine rebuilds the same paper from it. If a change alters existing papers, raise `VERSION` in `engine.js`. Old scores stay, but the questions of old tests can no longer be shown. This includes adding lines to `facts.js` or `topics.js`.
+
+## Before you open it to students
+- Have a teacher check `topics.js`, `facts.js` and a few generated papers.
+- Check the exam pattern and date against the NTA information bulletin.
+- Add password reset by email. It needs an email service and is not included.
+- Students are under 18. Sign-up only asks for a tick that a parent agrees. Get advice on India's data protection rules (DPDP Act) and publish a privacy policy.
+- The price is `fee` in `exams.js`, for display only. Payment needs a gateway, checked in the `/enrol` route of `server.js`.
