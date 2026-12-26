@@ -12,7 +12,7 @@ const read = text => { const out = []; let t, tab; for (const raw of text.trim()
   else if (c === '+' || c === '-') t.says.push([c === '+', r[0], r[1]]);
   else if (c === '@') t.events.push([r[0], +r[1]]);
   else tab.rows.push(l.split('|').map(x => x.trim())); } return out; };
-return { science: read(`
+return { read, science: read(`
 # Fossil Fuel: Coal and Petroleum
 ? What is {} mainly used for? | Which product is used for {}? | Match each product with its use.
 coke|making steel

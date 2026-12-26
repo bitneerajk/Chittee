@@ -3,9 +3,9 @@
    Mathematics and Intelligence are calculated from templates. English comes from facts.js, and Science
    and Social Science from topics.js. The syllabus tables at the end decide what goes into a paper. Raise VERSION whenever a change alters existing papers. */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./facts.js'), require('./topics.js'));
-  else root.Engine = make(root.Facts, root.Topics);
-})(typeof self !== 'undefined' ? self : this, function (F, T) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./facts.js'), require('./topics.js'), require('./class6.js'));
+  else root.Engine = make(root.Facts, root.Topics, root.Class6);
+})(typeof self !== 'undefined' ? self : this, function (F, T, Class6) {
 'use strict';
 const VERSION = 2;
 let rnd;                                                       // seeded random source
@@ -338,6 +338,8 @@ const PAPERS = {
     { n: 'Mathematics', q: 50, m: 4, topics: MATHS.map(t => t[0]) }, { n: 'Intelligence', q: 25, m: 2, topics: REASON.map(t => t[0]) }, { n: 'English', q: 25, m: 2, topics: ['Comprehension Passage', ...Object.keys(ENGLISH)] },
     { n: 'General Science', q: 25, m: 2, topics: T.science.map(t => t.name) }, { n: 'Social Science', q: 25, m: 2, topics: T.social.map(t => t.name) }] }
 };
+/* Class 6 has its own templates and lists. They are in class6.js and use the helpers above */
+PAPERS['sainik-6'] = Class6({ ri, pick, shuf, some, gcd, lcm, rd, fmt, rs, frac, opt, numOpt, Q, svg, tx, mini, th, I, AZ, BOYS, GIRLS, flag, lshape, list, fresh, factPaper, clear: () => sigs.clear() });
 const exam = id => {
   const x = Object.prototype.hasOwnProperty.call(PAPERS, id) ? PAPERS[id] : null; if (!x) return null;
   const total = x.sections.reduce((a, s) => a + s.q * s.m, 0), count = x.sections.reduce((a, s) => a + s.q, 0);
@@ -355,5 +357,5 @@ const exam = id => {
     topics(p, ans, used) { const m = new Map(); p.forEach((q, i) => { const k = q.s + q.topic, r = m.get(k) || [q.s, q.topic, 0, 0, 0, used ? 0 : null, used ? 0 : null], a = ans[i], u = used ? Math.max(0, Math.round(Number(used[i]) || 0)) : 0; r[a == null ? 4 : a === q.a ? 2 : 3]++; if (used && a != null) { r[5] += u; if (a !== q.a) r[6] += u; } m.set(k, r); }); return [...m.values()]; },
     score: cw => cw.reduce((a, [c], i) => a + c * x.sections[i].m, 0) };
 };
-return { VERSION, exam, _parts: { M, I, E, N, seedRnd } };
+return { VERSION, exam, _parts: { M, I, E, N, seedRnd, six: PAPERS['sainik-6']._parts } };
 });
