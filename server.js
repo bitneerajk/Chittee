@@ -95,10 +95,11 @@ api.post('/tests/:id/finish', h(async req => { let t = await mine(req); if (t.v 
   const r = over ? await complete(t, t.state?.ans || Array(E.count).fill(null), t.state?.used, 0, new Date(), false) : await complete(t, sent, req.body?.used, req.body?.off, new Date(), false); return { attempt: att(r || await mine(req)) }; }));
 api.delete('/tests/:id', h(async req => { const t = await mine(req); await q('delete from tests where id=$1 and finished is null and v<>$2', [t.id, Engine.VERSION]); return { ok: 1 }; }));
 api.get('/analysis/:exam', h(async req => { const E = examOf(req.params.exam); return { tests: (await q('select * from tests where user_id=$1 and exam=$2 and finished is not null order by finished', [req.user.id, E.id])).map(t => ({ ...att(t), topics: t.topics })) }; }));
-/* one row for each student: tests, passed, failed, average percentage and best test. Students who have only started a test come last */
+/* one row for each student, in leaderboard order. Students who have only started a test come last */
 const ranks = async E => { await closeLeft(); const by = new Map(); for (const t of await q('select t.*, u.name from tests t join users u on u.id=t.user_id where t.exam=$1 and (t.finished is not null or t.state is not null) order by t.finished', [E.id])) { const v = by.get(t.user_id) || { user_id: t.user_id, name: t.name, l: [] }; if (t.finished) v.l.push(att(t)); by.set(t.user_id, v); }
   return [...by.values()].map(v => ({ user_id: v.user_id, name: v.name, ...Analysis.stats(E, v.l) })).sort(Analysis.order); };
-api.get('/board/:exam', h(async req => ({ board: (await ranks(examOf(req.params.exam))).slice(0, 1000).map(({ user_id, name, ...x }) => ({ name: shortName(name), ...x, me: user_id === req.user?.id })) }), 1));
+/* other students see only the order and the last score */
+api.get('/board/:exam', h(async req => ({ board: (await ranks(examOf(req.params.exam))).slice(0, 1000).map(x => ({ name: shortName(x.name), z: x.n ? x.z : null, me: x.user_id === req.user?.id })) }), 1));
 
 /* admin: read only. An account becomes an admin only in the database: update users set admin=true where email='...' */
 const adm = fn => h(async (req, res) => { if (!req.user.admin) throw new Oops(404, 'Not found.'); return fn(req, res); });

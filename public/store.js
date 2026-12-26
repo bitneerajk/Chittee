@@ -41,7 +41,7 @@ const Store = (() => {
     const s = browser({
       put(k, v) { const w = chain.then(() => db.doc(mine + '/' + k).set(clean(v))); chain = w.catch(() => {}); return w; },
       async score(m) { const all = {}; for (const a of m.att) { all[a.exam] = stat(m.att, a.exam); } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
-      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return b && { p: 0, n: 1, f: 1, a: 0, ...b, name: v.name, me: d.id === id }; }).filter(x => x && typeof x.s === 'number' && typeof x.t === 'number').sort(window.Analysis.order); },
+      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return b && { p: 0, a: 0, zt: b.t, ...b, n: 1, z: b.z ?? b.s, name: v.name, me: d.id === id }; }).filter(x => x && typeof x.z === 'number').sort(window.Analysis.order); },
       async clear(m) { await db.doc('scores/' + id).delete().catch(() => {}); for (const a of m.att) await db.doc(mine + '/a-' + a.id).delete(); await db.doc(mine + '/run').delete(); await db.doc(mine + '/profile').delete(); }
     });
     s.mode = 'claude'; s.me = unpack(docs); await s.closeLeft().catch(() => {}); return s;

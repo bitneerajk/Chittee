@@ -36,8 +36,8 @@ const advise = (E, t, before = [], name = '') => { const out = [], n = answered(
 const pace = (E, t) => E.sections.map((_, i) => { let n = 0, s = 0, ok = false; for (const [k, , r, w, , sec] of t.topics || []) if (k === i && sec != null) { ok = true; n += r + w; s += sec; } return ok && n ? s / n : null; });
 /* first and latest full tests side by side, or null when there are not two yet */
 const progress = (E, tests) => { const l = tests.filter(t => full(E, t)); if (l.length < 2) return null; const a = l[0], b = l[l.length - 1]; return { a, b, n: l.length, rows: [...E.sections.map((x, i) => ({ n: x.n, a: pc(share(E, a, i)), b: pc(share(E, b, i)) })), { n: 'All subjects', a: pc(a.s / E.total), b: pc(b.s / E.total) }] }; };
-/* all finished tests of one student together, and the order of the leaderboard: tests passed, then average percentage, then the time of the best test */
-const stats = (E, tests) => { const n = tests.length, p = tests.filter(t => E.passed(t.cw)).length, b = tests.slice().sort((a, c) => c.s - a.s || a.t - c.t)[0]; return n ? { n, p, f: n - p, a: Math.round(tests.reduce((x, t) => x + t.s, 0) / n / E.total * 1000) / 10, s: b.s, t: b.t, m: b.mode, l: b.level || null } : { n: 0 }; };
-const order = (x, y) => !x.n - !y.n || (y.p - x.p) || (y.a - x.a) || (x.t - y.t) || 0;
+/* all finished tests of one student together, oldest first (z and zt are the marks and time of the last one), and the order of the leaderboard: last test score, then tests passed, then average percentage, then the time of the last test */
+const stats = (E, tests) => { const n = tests.length, p = tests.filter(t => E.passed(t.cw)).length, b = tests.slice().sort((a, c) => c.s - a.s || a.t - c.t)[0]; return n ? { n, p, f: n - p, a: Math.round(tests.reduce((x, t) => x + t.s, 0) / n / E.total * 1000) / 10, s: b.s, t: b.t, m: b.mode, l: b.level || null, z: tests[n - 1].s, zt: tests[n - 1].t } : { n: 0 }; };
+const order = (x, y) => !x.n - !y.n || (y.z - x.z) || (y.p - x.p) || (y.a - x.a) || (x.zt - y.zt) || 0;
 return { stats, order, progress, topics, advise, pace, full, share, answered };
 });
