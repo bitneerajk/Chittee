@@ -18,7 +18,7 @@ const advise = (E, pass, t, before = []) => { const out = [], n = answered(t), S
   else {
     const lost = S.map((x, i) => ({ i, n: x.n, of: x.q * x.m, lost: (x.q - t.cw[i][0]) * x.m, share: share(E, t, i) })), all = lost.reduce((a, x) => a + x.lost, 0);
     if (!all) add('Full marks', 'Every answer was right. Try to finish the next paper faster.');
-    else { const top = lost.slice().sort((a, b) => b.lost - a.lost)[0], low = lost.slice().sort((a, b) => a.share - b.share)[0];
+    else { const top = lost.slice().sort((a, b) => b.lost - a.lost || a.share - b.share)[0], low = lost.slice().sort((a, b) => a.share - b.share)[0];
       add(`Work on ${top.n} first`, `It cost you ${top.lost} of the ${all} marks you lost.${low.i !== top.i && low.share < top.share ? ` ${low.n} has your lowest percentage, ${pc(low.share)}%, so make it your second subject.` : ''}`); }
     if (pass) { const u = lost.filter(x => x.share < pass.section).map(x => x.n); if (u.length) add('Reach the qualifying marks', `You are below ${pc(pass.section)}% in ${list(u)}. The exam needs ${pc(pass.section)}% in every subject.`); }
     const blank = E.count - n; if (blank) add('Answer every question', `You left ${qs(blank)} blank. A wrong answer costs nothing in this exam, so always choose an option.`);
