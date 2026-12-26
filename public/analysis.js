@@ -27,7 +27,7 @@ const advise = (E, pass, t, before = []) => { const out = [], n = answered(t), S
       if (dn) add(`${dn.n} went down`, `You scored ${-dn.d} percentage points less than in your last full test. Look through your wrong answers in it.`); if (up) add(`${up.n} is improving`, `You scored ${up.d} percentage points more than in your last full test. Keep practising it the same way.`); }
   }
   /* pace, for tests that recorded the time on each question */
-  const P = S.map((x, i) => ({ n: x.n, lim: E.limit(i), w: 0, ws: 0, a: 0, as: 0 })); let timed = false;
+  const P = S.map((x, i) => ({ n: x.n, lim: E.limit(i, t.level), w: 0, ws: 0, a: 0, as: 0 })); let timed = false;
   for (const [s, , r, w, , sec, ws] of t.topics || []) if (sec != null) { timed = true; P[s].a += r + w; P[s].as += sec; P[s].w += w; P[s].ws += ws; }
   if (timed) { const fast = P.filter(p => p.w >= 4 && p.ws / p.w < p.lim * .35).sort((a, b) => b.w - a.w)[0], slow = P.filter(p => p.a >= 5 && p.as / p.a > p.lim).sort((a, b) => b.as / b.a / b.lim - a.as / a.a / a.lim)[0];
     if (fast) add(`Slow down in ${fast.n}`, `Your ${fast.w} wrong answers there took ${Math.round(fast.ws / fast.w)} seconds each on average, and you have ${fast.lim}. Read the question again before you answer.`);

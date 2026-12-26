@@ -334,16 +334,18 @@ function sainik9() {
 }
 /* ---------- exams: sections, marks and the function that builds a paper ---------- */
 const PAPERS = {
-  'sainik-9': { minutes: 180, build: sainik9, sections: [
+  'sainik-9': { minutes: 180, levels: { beginner: 180, practitioner: 160, pro: 130 }, build: sainik9, sections: [
     { n: 'Mathematics', q: 50, m: 4, topics: MATHS.map(t => t[0]) }, { n: 'Intelligence', q: 25, m: 2, topics: REASON.map(t => t[0]) }, { n: 'English', q: 25, m: 2, topics: ['Comprehension Passage', ...Object.keys(ENGLISH)] },
     { n: 'General Science', q: 25, m: 2, topics: T.science.map(t => t.name) }, { n: 'Social Science', q: 25, m: 2, topics: T.social.map(t => t.name) }] }
 };
 const exam = id => {
   const x = Object.prototype.hasOwnProperty.call(PAPERS, id) ? PAPERS[id] : null; if (!x) return null;
   const total = x.sections.reduce((a, s) => a + s.q * s.m, 0), count = x.sections.reduce((a, s) => a + s.q, 0);
-  return { id, sections: x.sections, minutes: x.minutes, total, count,
+  /* Exam mode levels: the same paper in less time. Learn mode, and tests from before there were levels, get the full time */
+  const names = { beginner: 'Beginner', practitioner: 'Practitioner', pro: 'Pro' }, lv = x.levels || { beginner: x.minutes }, time = l => Object.prototype.hasOwnProperty.call(lv, l) ? lv[l] : x.minutes;
+  return { id, sections: x.sections, minutes: x.minutes, total, count, time, levels: Object.keys(lv).map(k => ({ id: k, name: names[k], minutes: lv[k] })),
     /* time is shared by marks, so a question's time = all the time x its marks / all the marks */
-    limit: s => x.minutes * 60 * x.sections[s].m / total,
+    limit: (s, l) => time(l) * 60 * x.sections[s].m / total,
     paper(seed) { seedRnd(seed); return x.build(); },
     /* answers (null = blank) to [correct, wrong] for each section */
     mark(p, ans) { const cw = x.sections.map(() => [0, 0]); p.forEach((q, i) => { if (ans[i] != null) cw[q.s][ans[i] === q.a ? 0 : 1]++; }); return cw; },

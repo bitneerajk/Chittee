@@ -9,12 +9,12 @@ const Store = (() => {
   const shortName = n => { const p = n.trim().split(/\s+/), i = p.length > 1 && p[p.length - 1].match(/\p{L}/u); return p[0] + (i ? ' ' + i[0].toUpperCase() + '.' : ''); };
   const best = (l, exam) => l.filter(a => a.exam === exam).sort((a, b) => b.s - a.s || a.t - b.t)[0];
   /* papers made in the browser: marked here from the seed */
-  const result = (run, ans, used) => { const E = G.exam(run.exam), p = E.paper(run.seed), cw = E.mark(p, ans), sum = used.reduce((a, b) => a + (b || 0), 0), gone = (Date.now() - run.t0 - (run.off || 0)) / 1000; return { id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, d: Date.now(), cw, topics: E.topics(p, ans, used), s: E.score(cw), t: Math.round(run.mode === 'exam' ? Math.min(E.minutes * 60, Math.max(sum, gone)) : Math.max(sum, gone)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
+  const result = (run, ans, used) => { const E = G.exam(run.exam), p = E.paper(run.seed), cw = E.mark(p, ans), sum = used.reduce((a, b) => a + (b || 0), 0), gone = (Date.now() - run.t0 - (run.off || 0)) / 1000; return { id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, level: run.level || null, d: Date.now(), cw, topics: E.topics(p, ans, used), s: E.score(cw), t: Math.round(run.mode === 'exam' ? Math.min(E.time(run.level) * 60, Math.max(sum, gone)) : Math.max(sum, gone)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
   const browser = io => ({
     me: null,
     async signup({ name }) { this.me = { name, reg: {}, att: [], run: null }; await io.put('profile', { name, reg: {} }); },
     async enrol(exam) { const reg = { ...this.me.reg, [exam]: Date.now() }; await io.put('profile', { name: this.me.name, reg }); this.me.reg = reg; },
-    async start(exam, mode) { const run = { id: uid(), exam, seed: newSeed(), v: G.VERSION, mode, t0: Date.now() }; this.me.run = run; return { run, paper: G.exam(exam).paper(run.seed) }; },
+    async start(exam, mode, level) { const run = { id: uid(), exam, seed: newSeed(), v: G.VERSION, mode, level, t0: Date.now() }; this.me.run = run; return { run, paper: G.exam(exam).paper(run.seed) }; },
     async resume() { const r = this.me.run; return r.v === G.VERSION ? G.exam(r.exam).paper(r.seed) : null; },
     save(run) { return io.put('run', { run }); },
     async finish(run, ans, used) { const a = result(run, ans, used); await io.put('a-' + a.id, a); this.me.att.push(a); this.me.run = null; await io.put('run', { run: null }); await io.score(this.me); return a.id; },
@@ -37,8 +37,8 @@ const Store = (() => {
     let chain = Promise.resolve();
     const s = browser({
       put(k, v) { const w = chain.then(() => db.doc(mine + '/' + k).set(clean(v))); chain = w.catch(() => {}); return w; },
-      async score(m) { const all = {}; for (const a of m.att) { const b = best(m.att, a.exam); if (b) all[a.exam] = { s: b.s, t: b.t, m: b.mode }; } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
-      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return { name: v.name, s: b?.s, t: b?.t, m: b?.m || 'exam', me: d.id === id }; }).filter(x => typeof x.s === 'number' && typeof x.t === 'number'); },
+      async score(m) { const all = {}; for (const a of m.att) { const b = best(m.att, a.exam); if (b) all[a.exam] = { s: b.s, t: b.t, m: b.mode, l: b.level || null }; } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
+      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return { name: v.name, s: b?.s, t: b?.t, m: b?.m || 'exam', l: b?.l, me: d.id === id }; }).filter(x => typeof x.s === 'number' && typeof x.t === 'number'); },
       async clear(m) { await db.doc('scores/' + id).delete().catch(() => {}); for (const a of m.att) await db.doc(mine + '/a-' + a.id).delete(); await db.doc(mine + '/run').delete(); await db.doc(mine + '/profile').delete(); }
     });
     s.mode = 'claude'; s.me = unpack(docs); return s;
@@ -46,7 +46,7 @@ const Store = (() => {
   function local() {
     const K = 'practiceexams-v1'; let d = {}; try { d = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
     const w = () => { try { localStorage.setItem(K, JSON.stringify(d)); } catch {} };
-    const s = browser({ async put(k, v) { d[k] = JSON.parse(JSON.stringify(v)); w(); }, async score() {}, async board(exam) { const b = s.me && best(s.me.att, exam); return b ? [{ name: shortName(s.me.name), s: b.s, t: b.t, m: b.mode, me: true }] : []; }, async clear() { d = {}; w(); } });
+    const s = browser({ async put(k, v) { d[k] = JSON.parse(JSON.stringify(v)); w(); }, async score() {}, async board(exam) { const b = s.me && best(s.me.att, exam); return b ? [{ name: shortName(s.me.name), s: b.s, t: b.t, m: b.mode, l: b.level, me: true }] : []; }, async clear() { d = {}; w(); } });
     s.mode = 'local'; s.me = unpack(d); return s;
   }
   async function server() {
@@ -56,7 +56,7 @@ const Store = (() => {
     return { mode: 'server', me: first.me,
       async signup(f) { this.me = (await call('POST', 'signup', f)).me; }, async signin(f) { this.me = (await call('POST', 'signin', f)).me; }, async signout() { await call('POST', 'signout', {}); this.me = null; },
       async enrol(exam) { this.me.reg = (await call('POST', 'enrol', { exam })).reg; },
-      async start(exam, mode) { const r = await call('POST', 'tests', { exam, mode }); this.me.run = r.run; paper = r.paper; return r; },
+      async start(exam, mode, level) { const r = await call('POST', 'tests', { exam, mode, level }); this.me.run = r.run; paper = r.paper; return r; },
       async resume() { return (await call('GET', 'tests/' + this.me.run.id)).paper; },
       save(run) { return call('PUT', 'tests/' + run.id, { state: run }); },
       async finish(run, ans, used) { const a = (await call('POST', 'tests/' + run.id + '/finish', { ans, used, off: run.off })).attempt; this.me.att.push(a); this.me.run = null; return a.id; },

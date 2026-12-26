@@ -29,7 +29,7 @@ Open http://localhost:3000. Data is kept in the `data` folder until you connect 
 - `test-engine.js`: run `npm test` after every change to the engine or the facts.
 
 ## Adding an exam
-1. In `public/engine.js`, add it to `PAPERS`: an id, the total minutes, the sections (name, questions, marks per question) and a function that returns the questions in section order. Time per question is worked out from the marks. Unused time is saved and starts when a later question's own time ends, so the whole test keeps its fixed length.
+1. In `public/engine.js`, add it to `PAPERS`: an id, the total minutes, the sections (name, questions, marks per question) and a function that returns the questions in section order. Time per question is worked out from the marks. `levels` sets the minutes of each Exam mode level. Unused time is saved and starts when a later question's own time ends, so the whole test keeps its fixed length.
 2. In `public/exams.js`, add an entry with the same id: name, dates, qualifying marks and what each section covers.
 3. Run `npm test` and check a few papers.
 
