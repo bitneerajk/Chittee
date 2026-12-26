@@ -29,6 +29,9 @@ Open http://localhost:3000. Data is kept in the `data` folder until you connect 
 - `server.js`: accounts, tests, marking, leaderboard.
 - `test-engine.js`: run `npm test` after every change to the engine or the facts.
 
+## Skipped questions
+When every question has been seen and exam time is left, the questions without an answer come back in a review round (`review2` in `app.js`). It has one clock, which is all the time left, and the student can move between the questions. What is still unanswered when time runs out counts as not attempted. In Learn mode only the questions skipped with "Skip for now" come back, because the others have shown their answers.
+
 ## Leaving a test
 A test left for 10 minutes is marked as completed with the saved answers (`LEAVE` in `server.js`, `app.js` and `store.js`). While the page is open it reports in once a minute.
 
