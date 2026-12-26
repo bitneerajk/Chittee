@@ -1,6 +1,8 @@
-/* Sainik School Class 6: General Knowledge facts, one block for each syllabus topic. The format is explained at the top of topics.js.
-   The topic "Literary and Cultural Awards" names recent winners, so check it every year. */
-(function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(require('./topics.js').read); else root.GK6 = f(root.Topics.read); })(typeof self !== 'undefined' ? self : this, read => read(`
+/* Sainik School Class 6: General Knowledge facts, one block for each subject. The format is explained at the top of topics.js.
+   The topic "Literary and Cultural Awards" names recent winners, so check it every year.
+   SYLLABUS at the end joins the blocks into the 22 topics of the AISSEE-2027 information bulletin, Appendix II. */
+(function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(require('./topics.js').read); else root.GK6 = f(root.Topics.read); })(typeof self !== 'undefined' ? self : this, read => {
+const blocks = read(`
 # Scientific Devices Used in Daily Life
 ? What is a {} used for? | Which device is used for {}? | Match each device with its use.
 thermometer|measuring temperature
@@ -844,4 +846,119 @@ the bark or sap of some trees|gum
 - The Todas mainly live in Punjab. | The Todas live in the Nilgiri Hills of Tamil Nadu.
 - Warli painting comes from Kashmir. | It is made by the Warli people of Maharashtra.
 + Many medicines are made from forest plants. | Neem, tulsi and amla are used in medicines.
-`));
+
+# India at a Glance
+? What is the capital of {}? | Which state has {} as its capital? | Match each state with its capital.
+Bihar|Patna
+Rajasthan|Jaipur
+Madhya Pradesh|Bhopal
+Karnataka|Bengaluru
+Odisha|Bhubaneswar
+Assam|Dispur
+Kerala|Thiruvananthapuram
+Telangana|Hyderabad
+Jharkhand|Ranchi
+? Which is {}? | |
+the largest state of India by area|Rajasthan|Rajasthan is in the west of India and has the Thar Desert.
+the smallest state of India by area|Goa|Goa is on the west coast.
+the state with the most people|Uttar Pradesh|It has more people than any other state.
+the state with the longest sea coast|Gujarat|Gujarat is on the Arabian Sea.
+the state where the Sun rises first in India|Arunachal Pradesh|It is in the far east of India.
+? On which side of India is {}? | |
+Pakistan|west
+Bangladesh|east
+Sri Lanka|south
+China|north
+? In which year did {}? | |
+India become free|1947|India became free on 15 August 1947.
+India become a republic|1950|The Constitution came into force on 26 January 1950.
+the Quit India Movement begin|1942|Gandhiji gave the call "Do or Die".
+the Dandi March take place|1930|Gandhiji walked to Dandi to break the salt law.
++ India has 28 states and 8 Union Territories. | The number of Union Territories became 8 in 2020.
++ New Delhi is the capital of India. | The Parliament and Rashtrapati Bhavan are there.
++ The Bay of Bengal is to the east of India. | The Arabian Sea is to the west.
++ The Tropic of Cancer passes through India. | It passes through eight states, such as Gujarat and Madhya Pradesh.
+- Lakshadweep is a group of islands in the Bay of Bengal. | Lakshadweep is in the Arabian Sea. The Andaman and Nicobar Islands are in the Bay of Bengal.
+- India is in the continent of Africa. | India is in Asia.
+- Republic Day is on 15 August. | Republic Day is on 26 January. Independence Day is on 15 August.
+
+# Personalities and Achievements
+? Who {}? | What did {} do? | Match each achievement with the person.
+made the first useful electric bulb|Thomas Edison
+invented the telephone|Alexander Graham Bell
+explained gravity after watching things fall|Isaac Newton
+discovered penicillin|Alexander Fleming
+discovered radium with her husband|Marie Curie
+won the Nobel Prize in Physics for work on the scattering of light|C. V. Raman
+? Who was the first {}? | |
+Indian to live on the International Space Station|Shubhanshu Shukla|He went there in 2025.
+woman President of India|Pratibha Patil|She became President in 2007.
+woman Prime Minister of India|Indira Gandhi|She became Prime Minister in 1966.
+President of India|Dr Rajendra Prasad|He was President from 1950 to 1962.
+Indian woman to climb Mount Everest|Bachendri Pal|She climbed it in 1984.
++ D. Gukesh became the youngest world chess champion. | He won the title in 2024, when he was 18.
++ Droupadi Murmu is the first President of India from a tribal community. | She became President in 2022.
++ Mother Teresa won the Nobel Peace Prize. | She won it in 1979 for her work among the poor.
++ Nelson Mandela worked against unfair treatment of black people in South Africa. | He became the President of South Africa in 1994.
+- The Wright brothers made the first railway engine. | They made and flew the first aeroplane, in 1903.
+- Dr B. R. Ambedkar was a cricket player. | He led the group that wrote the Constitution of India.
+
+# National Organisations
+? What is the main work of {}? | Which Indian organisation does this work: {}? | Match each Indian organisation with its work.
+ISRO|sending satellites and spacecraft into space
+DRDO|making weapons and equipment for the defence forces
+the Reserve Bank of India|issuing bank notes and guiding banks
+the Election Commission of India|holding elections
+NCERT|preparing school books
+?* Where is the headquarters of {}? | | | Chennai, Kolkata
+ISRO|Bengaluru
+the Reserve Bank of India|Mumbai
+the Election Commission of India|New Delhi
++ ISRO landed Chandrayaan-3 on the Moon in 2023. | It landed near the south pole of the Moon.
+- The Reserve Bank of India runs all the trains. | Indian Railways runs the trains. The Reserve Bank guides the banks.
+
+# Solar System
+? Which planet is {}? | What is {} known as among the planets? | Match each description with the planet.
+the largest planet|Jupiter
+the planet nearest to the Sun|Mercury
+the red planet|Mars
+the hottest planet|Venus
+the planet with the brightest rings|Saturn
+the planet farthest from the Sun|Neptune
+? What is {}? | |
+the Sun|a star
+the Moon|a natural satellite
+Chandrayaan-3|a spacecraft
+the Milky Way|a galaxy
++ There are eight planets in the solar system. | Pluto is now called a dwarf planet.
++ The Earth is the third planet from the Sun. | Mercury and Venus are nearer to the Sun.
+- The Sun is a planet. | The Sun is a star. It gives its own light.
+- The Earth is the largest planet. | Jupiter is the largest planet.
+
+# Renewable Energy
+? Which device {}? | |
+makes electricity from sunlight|a solar panel
+makes electricity from moving air|a wind turbine
+makes cooking gas from cow dung|a biogas plant
+makes electricity from falling water at a dam|a water turbine
++ Solar energy does not make smoke. | It is clean and does not get used up.
++ Electricity made from falling water is called hydroelectricity. | It is made at dams such as Bhakra Nangal.
+- Wind energy is a non-renewable source. | Wind does not get used up, so it is renewable.
+
+# Climate
+? What do we call {}? | |
+the winds that bring most of the rain to India|the monsoon
+the slow warming of the Earth|global warming
+the state of the air on one day at one place|weather
+the usual weather of a place over many years|climate
++ Most of India gets its rain from June to September. | This is the time of the south-west monsoon.
++ Mawsynram in Meghalaya is one of the wettest places on the Earth. | It gets very heavy rain in the monsoon.
+- Deserts get heavy rain all through the year. | Deserts get very little rain.
+`);
+const SYLLABUS = { 'National Symbols of India': ['Icons and Symbols of India'], 'India at a Glance': 0, 'Art and Culture of India': ['Major Religions of India', 'Art and Culture: Music and Dance', 'Historical Monuments', 'Food, Culture and Languages of Regions'], 'Literary and Cultural Awards': 0,
+  'National and International Personalities': ['Literary and Cultural Personalities', 'Personalities and Achievements'], 'Indian Defence System': ['Defence Forces'], 'Sports': ['Sports and Games'], 'National and International Organisations': ['International Organisations', 'National Organisations'],
+  'Solar System and Our Earth': ['Solar System', 'Shape of the Earth and Gravitation'], 'Mountain Terrain and Lifestyle': 0, 'Water Cycle, Evaporation and Condensation': ['Evaporation, Condensation and the Water Cycle'], 'Energy: Renewable and Non-Renewable': ['Renewable Energy', 'Non-Renewable Energy: Fossil Fuels'],
+  'Climate and Natural Calamities': ['Climate', 'Natural Calamities: Flood and Earthquake'], 'Use of Water in Daily Life': ['Traditional Water Harvesting', 'Experiments with Water'], 'Taste, Digestion and Food Preservation': ['Taste and Digestion', 'Cooking and Preserving Food'], 'Farmers, Farming, Seed Germination and Dispersal': ['Life of Farmers and Farming', 'Germination and Seed Dispersal'],
+  'Tribal Communities and Forests': ['Tribal Communities and Forest Produce'], 'Scientific Devices Used in Daily Life': 0, 'Water Pollution and Microbial Diseases': 0, 'Humans and Animals': ['Animals and Human Beings'], 'Functions of Plants, Animals and the Human Body': ['Body Parts of Plants and Animals'], 'Super Senses and Young Ones of Animals': ['Super Senses of Plants and Animals', 'Young Ones of Animals'] };
+return Object.entries(SYLLABUS).map(([name, from]) => { const b = (from || [name]).map(n => blocks.find(x => x.name === n)); return { name, tabs: b.flatMap(x => x.tabs), says: b.flatMap(x => x.says), events: [] }; });
+});

@@ -43,7 +43,7 @@ An admin sees every student, their tests, answers and analysis, and can print a 
 Registration, results, ranks and the list pick it up by themselves. The site has no negative marking yet, so an exam that needs it also needs a change to `score` in `engine.js` and to the texts in `app.js`.
 
 ## What a Class 6 paper contains
-Two different questions from each of the 25 Mathematics topics, at most 10 one-step and at least 12 level 3; 25 Intelligence questions; a passage and 22 of the other 24 English topics; and 25 of the 28 General Knowledge topics. The topic on awards in `gk6.js` names recent winners, so check it every year.
+Sections, topics and marks follow the AISSEE-2027 information bulletin (4.4.3 and Appendix II). A passage and 22 of the other 24 Language topics; two different questions from each of the 25 Mathematics topics, at most 10 one-step and at least 12 level 3; 25 Intelligence questions from all 7 topics; and all 22 General Knowledge topics. The topic on awards in `gk6.js` names recent winners, so check it every year.
 
 ## What a Class 9 paper contains
 The syllabus tables are near the end of `engine.js`. Each paper has at least one question from all 34 Mathematics topics, 7 Intelligence topics, 25 Science topics and 23 Social Science topics. English has a passage and 22 of the other 31 topics. `npm test` fails if a topic is missed, if more than 7 of the 50 Mathematics questions are one-step questions, if fewer than 16 are level 3, or if fewer than 26 of the 50 Science and Social Science questions go beyond simple recall.

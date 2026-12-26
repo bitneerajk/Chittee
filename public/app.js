@@ -27,7 +27,7 @@ const flush = async () => { if (writing || !dirty || !run()) return; writing = t
 const bubbles = p => { const n = Math.max(0, Math.min(20, Math.round(p / 5))); return `<div class="bs" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => `<span class="b${i < n ? ' on' : ''}"></span>`).join('')}</div>`; };
 const subRow = (n, s, m, x = '') => `<div class="sub"><div class="row sp"><b>${n}</b><span><b>${s}</b> of ${m} marks</span></div>${bubbles(s / m * 100)}${x ? `<small>${x}</small>` : ''}</div>`;
 const steps = q => `<ol class="steps">${q.steps.map(x => `<li>${x}</li>`).join('')}</ol>`, extra = q => q.pass ? `<div class="pass">${q.pass}</div>` : '';
-const how = s => s < 2 ? 'See how it is solved' : 'See why this is the answer';
+const how = s => /^(Math|Intel)/.test(SEC[s].n) ? 'See how it is solved' : 'See why this is the answer';
 const days = x => { const n = new Date(); return Math.round((new Date(x.date[0], x.date[1] - 1, x.date[2]) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5); };
 const countdown = x => { if (!x.date) return ''; const n = days(x); return n < 0 ? '' : n ? `<b>${n}</b><span>${n === 1 ? 'day' : 'days'} to the exam<br>${x.when}</span>` : `<span>The exam is today<br>${x.when}</span>`; };
 /* tests from before there were levels had the full time, so they count as the first level */

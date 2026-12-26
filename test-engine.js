@@ -1,7 +1,7 @@
 /* Run "npm test" after any change to the engine or the fact files. It fails if a paper breaks a rule. */
 const Engine = require('./public/engine.js'), TIMES = +process.argv[2] || 300;
 /* for each exam: which sections may leave out a topic, how many one-step and level 3 questions Mathematics has, and how many fact questions must go beyond recall */
-const RULES = { 'sainik-9': { partial: [2], easy: 7, hard: 16, facts: s => s > 2, beyond: 26 }, 'sainik-6': { partial: [2, 3], easy: 10, hard: 12, facts: s => s === 3, beyond: 13 } };
+const RULES = { 'sainik-9': { partial: [2], maths: 0, easy: 7, hard: 16, facts: s => s > 2, beyond: 26 }, 'sainik-6': { partial: [0], maths: 1, easy: 10, hard: 12, facts: s => s === 3, beyond: 13 } };
 let bad = 0;
 for (const [id, R] of Object.entries(RULES)) {
   const E = Engine.exam(id), say = (...a) => { if (bad++ < 12) console.log('PROBLEM', id, ...a); }, kinds = {}, topics = E.sections.map(s => Object.fromEntries(s.topics.map(t => [t, 0])));
@@ -11,7 +11,7 @@ for (const [id, R] of Object.entries(RULES)) {
     E.sections.forEach((s, k) => { const n = p.filter(q => q.s === k); if (n.length !== s.q) say('count', s.n, n.length); if (!R.partial.includes(k) && s.topics.some(t => !n.some(q => q.topic === t))) say('topic missing', s.n, s.topics.filter(t => !n.some(q => q.topic === t))); });
     p.forEach(q => { const t = JSON.stringify(q); if (q.o.length !== 4 || new Set(q.o).size !== 4 || !(q.a >= 0 && q.a < 4) || !q.steps.length || q.steps.some(x => !x) || /undefined|NaN|Infinity|null|\{\}|− −|\+ −\d/.test(t.replace(/− \(−/g, ''))) say(t.slice(0, 420)); if (!(q.topic in topics[q.s])) say('not in the syllabus', q.topic); else topics[q.s][q.topic]++; if (q.kind) kinds[q.kind] = (kinds[q.kind] || 0) + 1; all.add(key(q)); });
     if (new Set(p.map(q => q.q + (q.fig || '') + q.o[q.a])).size !== E.count) say('repeated question, seed', i * 7919);
-    const m = p.filter(q => q.s === 0), e = m.filter(q => q.lv === 1).length, h = m.filter(q => q.lv === 3).length; easy += e; hard += h; if (e > R.easy || h < R.hard) say('level', e, h);
+    const m = p.filter(q => q.s === R.maths), e = m.filter(q => q.lv === 1).length, h = m.filter(q => q.lv === 3).length; easy += e; hard += h; if (e > R.easy || h < R.hard) say('level', e, h);
     if (p.filter(q => R.facts(q.s) && q.kind !== 'single').length < R.beyond) say('too much recall', i);
     const now = new Set(p.map(key)); if (prev) { const n = p.filter(q => prev.has(key(q))).length; same += n; most = Math.max(most, n); } prev = now;
   }
