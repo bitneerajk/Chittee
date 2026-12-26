@@ -8,6 +8,7 @@ const late = t => t.mode === 'exam' && Date.now() - new Date(t.started) > (Engin
 
 const SCHEMA = `
 create table if not exists users(id uuid primary key, name text not null, email text not null unique, pw text not null, parent_ok timestamptz not null, created timestamptz not null default now());
+alter table users add column if not exists admin boolean not null default false;
 create table if not exists sessions(token text primary key, user_id uuid not null references users(id) on delete cascade, expires timestamptz not null);
 create table if not exists enrolments(user_id uuid not null references users(id) on delete cascade, exam text not null, at timestamptz not null default now(), primary key(user_id, exam));
 create table if not exists tests(id uuid primary key, user_id uuid not null references users(id) on delete cascade, exam text not null default 'sainik-9', mode text not null, seed bigint not null, v int not null, started timestamptz not null default now(), state jsonb, finished timestamptz, cw jsonb, score int, secs int, ans jsonb);
@@ -51,7 +52,7 @@ const att = t => ({ id: t.id, exam: t.exam, mode: t.mode, level: t.level, d: +ne
 const open1 = t => ({ ...(t.state || {}), id: t.id, exam: t.exam, mode: t.mode, level: t.level, t0: +new Date(t.started) });
 const regs = async u => Object.fromEntries((await q('select exam, at from enrolments where user_id=$1', [u.id])).map(r => [r.exam, +new Date(r.at)]));
 const examOf = id => { const E = Engine.exam(String(id || '')); if (!E) throw new Oops(404, 'That exam was not found.'); return E; };
-const profile = async u => { const l = await q('select * from tests where user_id=$1 order by coalesce(finished, now()), started', [u.id]), o = l.find(t => !t.finished); return { name: u.name, reg: await regs(u), att: l.filter(t => t.finished).map(att), run: o && o.state ? open1(o) : null }; };
+const profile = async u => { const l = await q('select * from tests where user_id=$1 order by coalesce(finished, now()), started', [u.id]), o = l.find(t => !t.finished); return { name: u.name, admin: u.admin || undefined, reg: await regs(u), att: l.filter(t => t.finished).map(att), run: o && o.state ? open1(o) : null }; };
 /* in Exam mode the answers and solutions stay on the server until the test is finished */
 const sheet = t => { if (t.v !== Engine.VERSION) return null; const p = Engine.exam(t.exam).paper(Number(t.seed)); return t.mode === 'exam' && !t.finished ? p.map(({ a, steps, ...x }) => x) : p; };
 const answers = (E, a) => { if (!Array.isArray(a) || a.length !== E.count || a.some(x => x !== null && ![0, 1, 2, 3].includes(x))) throw new Oops(400, 'The answers could not be read.'); return a; };
@@ -82,8 +83,22 @@ api.post('/tests/:id/finish', h(async req => { const t = await mine(req); if (t.
   const r = await q('update tests set finished=now(), cw=$2, score=$3, secs=$4, ans=$5, total=$6, topics=$7, state=null where id=$1 and finished is null returning *', [t.id, JSON.stringify(cw), E.score(cw), used, JSON.stringify(a), whole(E, t, used, req.body?.off), JSON.stringify(E.topics(p, a, Array.isArray(each) ? each : null))]); return { attempt: att(r[0] || await mine(req)) }; }));
 api.delete('/tests/:id', h(async req => { const t = await mine(req); await q('delete from tests where id=$1 and finished is null and v<>$2', [t.id, Engine.VERSION]); return { ok: 1 }; }));
 api.get('/analysis/:exam', h(async req => { const E = examOf(req.params.exam); return { tests: (await q('select * from tests where user_id=$1 and exam=$2 and finished is not null order by finished', [req.user.id, E.id])).map(t => ({ ...att(t), topics: t.topics })) }; }));
-api.get('/board/:exam', h(async req => { const E = examOf(req.params.exam); /* each student's best finished test in either mode; students who have only started a test come last, without a score */
-  const r = await q(`select b.*, u.name from (select distinct on (user_id) user_id, mode, level, score, ${TOTAL} secs from tests where exam=$1 and (finished is not null or state is not null) order by user_id, score desc nulls last, ${TOTAL}) b join users u on u.id=b.user_id order by score desc nulls last, secs limit 1000`, [E.id]); return { board: r.map(x => ({ name: shortName(x.name), s: x.score, t: x.secs, m: x.mode, l: x.level, me: x.user_id === req.user?.id })) }; }, 1));
+/* each student's best finished test in any mode; students who have only started a test come last, without a score */
+const ranks = E => q(`select b.*, u.name from (select distinct on (user_id) user_id, mode, level, score, ${TOTAL} secs from tests where exam=$1 and (finished is not null or state is not null) order by user_id, score desc nulls last, ${TOTAL}) b join users u on u.id=b.user_id order by score desc nulls last, secs limit 1000`, [E.id]);
+api.get('/board/:exam', h(async req => ({ board: (await ranks(examOf(req.params.exam))).map(x => ({ name: shortName(x.name), s: x.score, t: x.secs, m: x.mode, l: x.level, me: x.user_id === req.user?.id })) }), 1));
+
+/* admin: read only. An account becomes an admin only in the database: update users set admin=true where email='...' */
+const adm = fn => h(async (req, res) => { if (!req.user.admin) throw new Oops(404, 'Not found.'); return fn(req, res); });
+const uuid = s => { if (!/^[0-9a-f-]{36}$/.test(s)) throw new Oops(404, 'That record was not found.'); return s; };
+const given = t => t && t.state ? { mode: t.mode, level: t.level, started: +new Date(t.started), n: (t.state.ans || []).filter(x => x != null).length } : null;
+api.get('/admin/students', adm(async req => { const E = examOf(req.query.exam), l = await q('select u.id, u.name, u.email, u.created, e.at reg from users u left join enrolments e on e.user_id=u.id and e.exam=$1 order by lower(u.name), u.created', [E.id]), by = {}, open = {};
+  for (const t of await q('select user_id, score, finished from tests where exam=$1 and finished is not null order by finished', [E.id])) (by[t.user_id] ||= []).push(t);
+  for (const t of await q('select user_id, mode, level, started, state from tests where exam=$1 and finished is null', [E.id])) open[t.user_id] = given(t);
+  return { students: l.map(u => { const a = by[u.id] || [], z = a.at(-1); return { id: u.id, name: u.name, email: u.email, joined: +new Date(u.created), reg: !!u.reg, tests: a.length, best: a.length ? Math.max(...a.map(t => t.score)) : null, last: z ? z.score : null, at: z ? +new Date(z.finished) : null, run: open[u.id] || null }; }) }; }));
+api.get('/admin/students/:id', adm(async req => { const E = examOf(req.query.exam), u = (await q('select * from users where id=$1', [uuid(req.params.id)]))[0]; if (!u) throw new Oops(404, 'That student was not found.');
+  const l = await q('select * from tests where user_id=$1 and exam=$2 order by finished', [u.id, E.id]), b = (await ranks(E)).filter(x => x.score != null), i = b.findIndex(x => x.user_id === u.id);
+  return { student: { id: u.id, name: u.name, email: u.email, joined: +new Date(u.created), reg: await regs(u) }, tests: l.filter(t => t.finished).map(t => ({ ...att(t), topics: t.topics })), run: given(l.find(t => !t.finished)), rank: i < 0 ? null : { i: i + 1, n: b.length } }; }));
+api.get('/admin/tests/:id', adm(async req => { const t = (await q('select * from tests where id=$1 and finished is not null', [uuid(req.params.id)]))[0]; if (!t) throw new Oops(404, 'That test was not found.'); return { paper: sheet(t), ans: t.ans }; }));
 api.use((_, res) => res.status(404).json({ error: 'Not found.' }));
 const port = process.env.PORT || 3000;
 /* tests finished before topics were recorded: worked out from their papers while this engine can still rebuild them */

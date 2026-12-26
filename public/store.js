@@ -61,7 +61,7 @@ const Store = (() => {
       save(run) { return call('PUT', 'tests/' + run.id, { state: run }); },
       async finish(run, ans, used) { const a = (await call('POST', 'tests/' + run.id + '/finish', { ans, used, off: run.off })).attempt; this.me.att.push(a); this.me.run = null; return a.id; },
       async drop() { await call('DELETE', 'tests/' + this.me.run.id); this.me.run = null; },
-      review: id => call('GET', 'tests/' + id), analysis: async exam => (await call('GET', 'analysis/' + exam)).tests, board: async exam => (await call('GET', 'board/' + exam)).board,
+      review: id => call('GET', 'tests/' + id), students: async exam => (await call('GET', 'admin/students?exam=' + exam)).students, student: (id, exam) => call('GET', `admin/students/${id}?exam=${exam}`), studentTest: id => call('GET', 'admin/tests/' + id), analysis: async exam => (await call('GET', 'analysis/' + exam)).tests, board: async exam => (await call('GET', 'board/' + exam)).board,
       async remove(f) { await call('POST', 'remove', f); this.me = null; } };
   }
   return { async open() { return (window.claude?.use ? await claude().catch(() => null) : await server()) || local(); } };
