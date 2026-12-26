@@ -2,7 +2,7 @@
    DATABASE_URL set  -> PostgreSQL (Neon, Render, any)
    DATABASE_URL empty -> a local database in ./data, for trying it on your own computer */
 const express = require('express'), crypto = require('crypto'), path = require('path'), { promisify } = require('util');
-const Engine = require('./public/engine.js');
+const Engine = require('./public/engine.js'), Analysis = require('./public/analysis.js');
 const scrypt = promisify(crypto.scrypt), PROD = process.env.NODE_ENV === 'production', DAY = 864e5;
 const late = t => t.mode === 'exam' && Date.now() - new Date(t.started) > (Engine.exam(t.exam).time(t.level) + 5) * 60000;   // an exam closes 5 minutes after its full time
 
@@ -16,6 +16,9 @@ alter table tests add column if not exists exam text not null default 'sainik-9'
 alter table tests add column if not exists total int;
 alter table tests add column if not exists topics jsonb;
 alter table tests add column if not exists level text;
+alter table tests add column if not exists seen timestamptz;
+alter table tests add column if not exists auto boolean not null default false;
+update tests set seen=greatest(started, to_timestamp(coalesce((state->>'at')::float8,0)/1000)) where seen is null and finished is null;
 create index if not exists tests_user on tests(user_id);
 create index if not exists tests_exam on tests(exam, user_id);
 drop index if exists tests_rank_exam;
@@ -47,12 +50,19 @@ const h = (fn, open) => async (req, res) => { try { const t = cookie(req); req.u
 const newSession = async (res, id) => { const t = crypto.randomBytes(32).toString('hex'); await q('insert into sessions values($1,$2,$3)', [sha(t), id, new Date(Date.now() + 30 * DAY)]); setCookie(res, t, 30 * DAY); await q('delete from sessions where expires<now()'); };
 /* total: seconds from start to finish without breaks. Tests finished before it was recorded use their start and finish times */
 const TOTAL = "coalesce(total, greatest(secs, round(extract(epoch from finished - started))::int))";
-const whole = (E, t, used, off) => { const gone = (Date.now() - new Date(t.started)) / 1000; return t.mode === 'exam' ? Math.round(Math.min(E.time(t.level) * 60, Math.max(used, gone))) : Math.round(Math.max(used, gone - Math.max(0, Number(off) || 0) / 1000)); };
-const att = t => ({ id: t.id, exam: t.exam, mode: t.mode, level: t.level, d: +new Date(t.finished), cw: t.cw, s: t.score, t: t.total ?? Math.max(t.secs, Math.round((new Date(t.finished) - new Date(t.started)) / 1000)) });
+const whole = (E, t, used, off, end = Date.now()) => { const gone = Math.max(0, end - new Date(t.started)) / 1000; return t.mode === 'exam' ? Math.round(Math.min(E.time(t.level) * 60, Math.max(used, gone))) : Math.round(Math.max(used, gone - Math.max(0, Number(off) || 0) / 1000)); };
+const att = t => ({ auto: t.auto || undefined, id: t.id, exam: t.exam, mode: t.mode, level: t.level, d: +new Date(t.finished), cw: t.cw, s: t.score, t: t.total ?? Math.max(t.secs, Math.round((new Date(t.finished) - new Date(t.started)) / 1000)) });
 const open1 = t => ({ ...(t.state || {}), id: t.id, exam: t.exam, mode: t.mode, level: t.level, t0: +new Date(t.started) });
 const regs = async u => Object.fromEntries((await q('select exam, at from enrolments where user_id=$1', [u.id])).map(r => [r.exam, +new Date(r.at)]));
 const examOf = id => { const E = Engine.exam(String(id || '')); if (!E) throw new Oops(404, 'That exam was not found.'); return E; };
-const profile = async u => { const l = await q('select * from tests where user_id=$1 order by coalesce(finished, now()), started', [u.id]), o = l.find(t => !t.finished); return { name: u.name, admin: u.admin || undefined, reg: await regs(u), att: l.filter(t => t.finished).map(att), run: o && o.state ? open1(o) : null }; };
+/* A test left for 10 minutes is marked as completed with the answers saved so far. This runs when somebody asks for data, so an idle site does not keep the database awake */
+const LEAVE = 6e5, count = a => (a || []).filter(x => x != null).length;
+const complete = async (t, a, each, off, end, auto) => { const E = Engine.exam(t.exam), p = E.paper(Number(t.seed)), cw = E.mark(p, a), used = secs(E, each, t.level);
+  return (await q('update tests set finished=$8, cw=$2, score=$3, secs=$4, ans=$5, total=$6, topics=$7, auto=$9, state=null where id=$1 and (finished is null or auto) returning *', [t.id, JSON.stringify(cw), E.score(cw), used, JSON.stringify(a), whole(E, t, used, off, +end), JSON.stringify(E.topics(p, a, Array.isArray(each) ? each : null)), end, auto]))[0]; };
+let swept = 0;
+const closeLeft = async uid => { if (!uid) { if (Date.now() - swept < 3e4) return; swept = Date.now(); }
+  for (const t of await q(`select * from tests where finished is null and state is not null and v=$1 and seen < $2${uid ? ' and user_id=$3' : ''}`, [Engine.VERSION, new Date(Date.now() - LEAVE), ...(uid ? [uid] : [])])) if (Engine.exam(t.exam)) await complete(t, t.state.ans, t.state.used, t.state.off, new Date(t.seen), true); };
+const profile = async u => { await closeLeft(u.id); const l = await q('select * from tests where user_id=$1 order by coalesce(finished, now()), started', [u.id]), o = l.find(t => !t.finished); return { name: u.name, admin: u.admin || undefined, reg: await regs(u), att: l.filter(t => t.finished).map(att), run: o && o.state ? open1(o) : null }; };
 /* in Exam mode the answers and solutions stay on the server until the test is finished */
 const sheet = t => { if (t.v !== Engine.VERSION) return null; const p = Engine.exam(t.exam).paper(Number(t.seed)); return t.mode === 'exam' && !t.finished ? p.map(({ a, steps, ...x }) => x) : p; };
 const answers = (E, a) => { if (!Array.isArray(a) || a.length !== E.count || a.some(x => x !== null && ![0, 1, 2, 3].includes(x))) throw new Oops(400, 'The answers could not be read.'); return a; };
@@ -69,34 +79,37 @@ api.post('/signin', h(async (req, res) => { const email = String(req.body?.email
 api.post('/signout', h(async (req, res) => { const t = cookie(req); if (t) await q('delete from sessions where token=$1', [sha(t)]); setCookie(res, '', 0); return { ok: 1 }; }, 1));
 api.post('/remove', h(async (req, res) => { limit('rm' + req.user.id, 10); if (!(await same(String(req.body?.password || '').slice(0, 100), req.user.pw))) throw new Oops(403, 'The password is not correct.'); await q('delete from users where id=$1', [req.user.id]); setCookie(res, '', 0); return { ok: 1 }; }));
 api.post('/enrol', h(async req => { const E = examOf(req.body?.exam); await q('insert into enrolments(user_id,exam) values($1,$2) on conflict do nothing', [req.user.id, E.id]); return { reg: await regs(req.user) }; }));   // a payment check would go here
-api.post('/tests', h(async req => { const E = examOf(req.body?.exam); if (!(await regs(req.user))[E.id]) throw new Oops(403, 'Register for the exam first.'); const mode = req.body?.mode === 'exam' ? 'exam' : 'learn', level = mode === 'exam' ? (E.levels.find(l => l.id === req.body?.level) || E.levels[0]).id : null;
+api.post('/tests', h(async req => { const E = examOf(req.body?.exam); if (!(await regs(req.user))[E.id]) throw new Oops(403, 'Register for the exam first.'); await closeLeft(req.user.id); const mode = req.body?.mode === 'exam' ? 'exam' : 'learn', level = mode === 'exam' ? (E.levels.find(l => l.id === req.body?.level) || E.levels[0]).id : null;
   await q('delete from tests where user_id=$1 and finished is null and state is null', [req.user.id]);
   if ((await q('select 1 from tests where user_id=$1 and finished is null', [req.user.id])).length) throw new Oops(409, 'You already have a test in progress. Reload the page to resume it.');
-  const t = (await q('insert into tests(id,user_id,exam,mode,seed,v,level) values($1,$2,$3,$4,$5,$6,$7) returning *', [crypto.randomUUID(), req.user.id, E.id, mode, crypto.randomBytes(4).readUInt32BE(), Engine.VERSION, level]))[0]; return { run: open1(t), paper: sheet(t) }; }));
+  const t = (await q('insert into tests(id,user_id,exam,mode,seed,v,level,seen) values($1,$2,$3,$4,$5,$6,$7,now()) returning *', [crypto.randomUUID(), req.user.id, E.id, mode, crypto.randomBytes(4).readUInt32BE(), Engine.VERSION, level]))[0]; return { run: open1(t), paper: sheet(t) }; }));
 api.get('/tests/:id', h(async req => { const t = await mine(req); return { paper: sheet(t), ans: t.ans }; }));
-api.put('/tests/:id', h(async req => { const t = await mine(req), s = req.body?.state || {}, E = Engine.exam(t.exam); if (t.finished || late(t)) return { ok: 0 };
-  const n = x => Number.isFinite(x) ? x : 0; await q('update tests set state=$2 where id=$1 and finished is null', [t.id, JSON.stringify({ q: Math.min(E.count - 1, Math.max(0, Math.floor(n(s.q)))), ans: answers(E, s.ans), used: Array.isArray(s.used) ? s.used.slice(0, E.count).map(x => x == null ? null : n(x)) : [], end: n(s.end), rev: s.rev ? 1 : 0, sol: s.sol ? 1 : 0, late: s.late ? 1 : 0, off: n(s.off), away: n(s.away), at: n(s.at) })]); return { ok: 1 }; }));
-api.post('/tests/:id/finish', h(async req => { const t = await mine(req); if (t.finished) return { attempt: att(t) }; if (t.v !== Engine.VERSION) throw new Oops(410, 'The question engine has changed since you started. Please start a new test.');
-  const E = Engine.exam(t.exam), over = late(t);                      // too late: mark what was saved in time
-  const a = over ? (t.state?.ans || Array(E.count).fill(null)) : answers(E, req.body?.ans), p = E.paper(Number(t.seed)), cw = E.mark(p, a);
-  const each = over ? t.state?.used : req.body?.used, used = secs(E, each, t.level);
-  const r = await q('update tests set finished=now(), cw=$2, score=$3, secs=$4, ans=$5, total=$6, topics=$7, state=null where id=$1 and finished is null returning *', [t.id, JSON.stringify(cw), E.score(cw), used, JSON.stringify(a), whole(E, t, used, req.body?.off), JSON.stringify(E.topics(p, a, Array.isArray(each) ? each : null))]); return { attempt: att(r[0] || await mine(req)) }; }));
+api.put('/tests/:id', h(async req => { const t = await mine(req), s = req.body?.state || {}, E = Engine.exam(t.exam); if (t.finished || late(t)) return { ok: 0 }; if (Date.now() - new Date(t.seen) > LEAVE && count(s.ans) <= count(t.state?.ans)) { await closeLeft(req.user.id); return { ok: 0 }; }
+  const n = x => Number.isFinite(x) ? x : 0; await q('update tests set state=$2, seen=now() where id=$1 and finished is null', [t.id, JSON.stringify({ q: Math.min(E.count - 1, Math.max(0, Math.floor(n(s.q)))), ans: answers(E, s.ans), used: Array.isArray(s.used) ? s.used.slice(0, E.count).map(x => x == null ? null : n(x)) : [], end: n(s.end), rev: s.rev ? 1 : 0, sol: s.sol ? 1 : 0, late: s.late ? 1 : 0, off: n(s.off), away: n(s.away), at: n(s.at) })]); return { ok: 1 }; }));
+api.post('/tests/:id/finish', h(async req => { let t = await mine(req); if (t.v !== Engine.VERSION && !t.finished) throw new Oops(410, 'The question engine has changed since you started. Please start a new test.');
+  const E = Engine.exam(t.exam), sent = t.finished && !t.auto ? null : answers(E, req.body?.ans);
+  if (!t.finished && Date.now() - new Date(t.seen) > LEAVE && count(sent) <= count(t.state?.ans)) { await closeLeft(req.user.id); t = await mine(req); }
+  /* closed as left, but the student was only offline and answered more: those answers count */
+  if (t.finished && !(t.auto && t.v === Engine.VERSION && !late(t) && count(sent) > count(t.ans))) return { attempt: att(t) };
+  const over = late(t);                                                // too late: mark what was saved in time
+  const r = over ? await complete(t, t.state?.ans || Array(E.count).fill(null), t.state?.used, 0, new Date(), false) : await complete(t, sent, req.body?.used, req.body?.off, new Date(), false); return { attempt: att(r || await mine(req)) }; }));
 api.delete('/tests/:id', h(async req => { const t = await mine(req); await q('delete from tests where id=$1 and finished is null and v<>$2', [t.id, Engine.VERSION]); return { ok: 1 }; }));
 api.get('/analysis/:exam', h(async req => { const E = examOf(req.params.exam); return { tests: (await q('select * from tests where user_id=$1 and exam=$2 and finished is not null order by finished', [req.user.id, E.id])).map(t => ({ ...att(t), topics: t.topics })) }; }));
-/* each student's best finished test in any mode; students who have only started a test come last, without a score */
-const ranks = E => q(`select b.*, u.name from (select distinct on (user_id) user_id, mode, level, score, ${TOTAL} secs from tests where exam=$1 and (finished is not null or state is not null) order by user_id, score desc nulls last, ${TOTAL}) b join users u on u.id=b.user_id order by score desc nulls last, secs limit 1000`, [E.id]);
-api.get('/board/:exam', h(async req => ({ board: (await ranks(examOf(req.params.exam))).map(x => ({ name: shortName(x.name), s: x.score, t: x.secs, m: x.mode, l: x.level, me: x.user_id === req.user?.id })) }), 1));
+/* one row for each student: tests, passed, failed, average percentage and best test. Students who have only started a test come last */
+const ranks = async E => { await closeLeft(); const by = new Map(); for (const t of await q('select t.*, u.name from tests t join users u on u.id=t.user_id where t.exam=$1 and (t.finished is not null or t.state is not null) order by t.finished', [E.id])) { const v = by.get(t.user_id) || { user_id: t.user_id, name: t.name, l: [] }; if (t.finished) v.l.push(att(t)); by.set(t.user_id, v); }
+  return [...by.values()].map(v => ({ user_id: v.user_id, name: v.name, ...Analysis.stats(E, v.l) })).sort(Analysis.order); };
+api.get('/board/:exam', h(async req => ({ board: (await ranks(examOf(req.params.exam))).slice(0, 1000).map(({ user_id, name, ...x }) => ({ name: shortName(name), ...x, me: user_id === req.user?.id })) }), 1));
 
 /* admin: read only. An account becomes an admin only in the database: update users set admin=true where email='...' */
 const adm = fn => h(async (req, res) => { if (!req.user.admin) throw new Oops(404, 'Not found.'); return fn(req, res); });
 const uuid = s => { if (!/^[0-9a-f-]{36}$/.test(s)) throw new Oops(404, 'That record was not found.'); return s; };
 const given = t => t && t.state ? { mode: t.mode, level: t.level, started: +new Date(t.started), n: (t.state.ans || []).filter(x => x != null).length } : null;
-api.get('/admin/students', adm(async req => { const E = examOf(req.query.exam), l = await q('select u.id, u.name, u.email, u.created, e.at reg from users u left join enrolments e on e.user_id=u.id and e.exam=$1 order by lower(u.name), u.created', [E.id]), by = {}, open = {};
-  for (const t of await q('select user_id, score, finished from tests where exam=$1 and finished is not null order by finished', [E.id])) (by[t.user_id] ||= []).push(t);
+api.get('/admin/students', adm(async req => { await closeLeft(); const E = examOf(req.query.exam), l = await q('select u.id, u.name, u.email, u.created, e.at reg from users u left join enrolments e on e.user_id=u.id and e.exam=$1 order by lower(u.name), u.created', [E.id]), by = {}, open = {};
+  for (const t of await q('select * from tests where exam=$1 and finished is not null order by finished', [E.id])) (by[t.user_id] ||= []).push(t);
   for (const t of await q('select user_id, mode, level, started, state from tests where exam=$1 and finished is null', [E.id])) open[t.user_id] = given(t);
-  return { students: l.map(u => { const a = by[u.id] || [], z = a.at(-1); return { id: u.id, name: u.name, email: u.email, joined: +new Date(u.created), reg: !!u.reg, tests: a.length, best: a.length ? Math.max(...a.map(t => t.score)) : null, last: z ? z.score : null, at: z ? +new Date(z.finished) : null, run: open[u.id] || null }; }) }; }));
+  return { students: l.map(u => { const a = by[u.id] || [], z = a.at(-1); return { id: u.id, name: u.name, email: u.email, joined: +new Date(u.created), reg: !!u.reg, tests: a.length, all: Analysis.stats(E, a.map(att)), best: a.length ? Math.max(...a.map(t => t.score)) : null, last: z ? z.score : null, at: z ? +new Date(z.finished) : null, run: open[u.id] || null }; }) }; }));
 api.get('/admin/students/:id', adm(async req => { const E = examOf(req.query.exam), u = (await q('select * from users where id=$1', [uuid(req.params.id)]))[0]; if (!u) throw new Oops(404, 'That student was not found.');
-  const l = await q('select * from tests where user_id=$1 and exam=$2 order by finished', [u.id, E.id]), b = (await ranks(E)).filter(x => x.score != null), i = b.findIndex(x => x.user_id === u.id);
+  const b = (await ranks(E)).filter(x => x.n), l = await q('select * from tests where user_id=$1 and exam=$2 order by finished', [u.id, E.id]), i = b.findIndex(x => x.user_id === u.id);
   return { student: { id: u.id, name: u.name, email: u.email, joined: +new Date(u.created), reg: await regs(u) }, tests: l.filter(t => t.finished).map(t => ({ ...att(t), topics: t.topics })), run: given(l.find(t => !t.finished)), rank: i < 0 ? null : { i: i + 1, n: b.length } }; }));
 api.get('/admin/tests/:id', adm(async req => { const t = (await q('select * from tests where id=$1 and finished is not null', [uuid(req.params.id)]))[0]; if (!t) throw new Oops(404, 'That test was not found.'); return { paper: sheet(t), ans: t.ans }; }));
 api.use((_, res) => res.status(404).json({ error: 'Not found.' }));

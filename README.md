@@ -28,11 +28,14 @@ Open http://localhost:3000. Data is kept in the `data` folder until you connect 
 - `server.js`: accounts, tests, marking, leaderboard.
 - `test-engine.js`: run `npm test` after every change to the engine or the facts.
 
+## Leaving a test
+A test left for 10 minutes is marked as completed with the saved answers (`LEAVE` in `server.js`, `app.js` and `store.js`). While the page is open it reports in once a minute.
+
 ## Admin
 An admin sees every student, their tests, answers and analysis, and can print a report for parents or download the list. It is read only. There is no button that makes an admin. Do it in the database, for an account that already exists: `update users set admin=true where email='...'`. Use `false` to take it away. Give it only to people who may see the children's data.
 
 ## Adding an exam
-1. In `public/engine.js`, add it to `PAPERS`: an id, the total minutes, the sections (name, questions, marks per question) and a function that returns the questions in section order. Time per question is worked out from the marks. `levels` sets the minutes of each Exam mode level. Unused time is saved and starts when a later question's own time ends, so the whole test keeps its fixed length.
+1. In `public/engine.js`, add it to `PAPERS`: an id, the total minutes, the sections (name, questions, marks per question) and a function that returns the questions in section order. Time per question is worked out from the marks. `pass` is the share needed in every section to pass a test. `levels` sets the minutes of each Exam mode level. Unused time is saved and starts when a later question's own time ends, so the whole test keeps its fixed length.
 2. In `public/exams.js`, add an entry with the same id: name, dates, qualifying marks and what each section covers.
 3. Run `npm test` and check a few papers.
 

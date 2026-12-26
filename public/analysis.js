@@ -13,14 +13,14 @@ const topics = (E, tests) => { const m = new Map();
   return [...m.values()].filter(v => v.asked).map(v => { const miss = v.asked - v.right; return { ...v, miss, lost: miss * E.sections[v.s].m, rank: miss * E.sections[v.s].m * miss / (v.asked + 1) }; }).sort((a, b) => b.rank - a.rank || b.lost - a.lost || a.s - b.s); };
 
 /* advice for one test; before = the student's earlier tests, oldest first. With a name it is written about the student, for parents */
-const advise = (E, pass, t, before = [], name = '') => { const out = [], n = answered(t), w = (you, about) => name ? about : you, S = E.sections, add = (head, text) => out.push({ head, text });
+const advise = (E, t, before = [], name = '') => { const out = [], n = answered(t), w = (you, about) => name ? about : you, S = E.sections, add = (head, text) => out.push({ head, text });
   if (n < E.count / 2) { add(`Finish a full test`, w(`You answered ${n} of ${E.count} questions here. Answer at least half the paper and this page can compare your subjects properly.`, `${name} answered ${n} of ${E.count} questions in this test. Subjects can only be compared properly when at least half the paper is answered.`)); }
   else {
     const lost = S.map((x, i) => ({ i, n: x.n, of: x.q * x.m, lost: (x.q - t.cw[i][0]) * x.m, share: share(E, t, i) })), all = lost.reduce((a, x) => a + x.lost, 0);
     if (!all) add('Full marks', w('Every answer was right. Try to finish the next paper faster.', `Every answer was right. ${name} can now try to finish the next paper faster.`));
     else { const top = lost.slice().sort((a, b) => b.lost - a.lost || a.share - b.share)[0], low = lost.slice().sort((a, b) => a.share - b.share)[0];
       add(`Work on ${top.n} first`, w(`It cost you ${top.lost} of the ${all} marks you lost.`, `${name} lost ${all} marks in this test, and ${top.lost} of them were in ${top.n}.`) + (low.i !== top.i && low.share < top.share ? w(` ${low.n} has your lowest percentage, ${pc(low.share)}%, so make it your second subject.`, ` ${low.n} has the lowest percentage, ${pc(low.share)}%, so it should be the second subject.`) : '')); }
-    if (pass) { const u = lost.filter(x => x.share < pass.section).map(x => x.n); if (u.length) add('Reach the qualifying marks', w('You are', `${name} is`) + ` below ${pc(pass.section)}% in ${list(u)}. The exam needs ${pc(pass.section)}% in every subject.`); }
+    if (E.pass) { const u = lost.filter(x => x.share < E.pass - 1e-9); if (u.length) add('Reach the pass mark', w('You are', `${name} is`) + ` below ${pc(E.pass)}% in ${list(u.map(x => `${x.n} (${pc(x.share)}%)`))}. To pass, every subject needs ${pc(E.pass)}%.`); }
     const blank = E.count - n; if (blank) add('Answer every question', w('You', name) + ` left ${qs(blank)} blank. A wrong answer costs nothing in this exam, so ` + w('always choose an option.', 'it is better to choose an option every time.'));
     const last = before.filter(x => full(E, x)).pop();
     if (last) { const d = S.map((x, i) => ({ n: x.n, d: pc(share(E, t, i)) - pc(share(E, last, i)) })), up = d.filter(x => x.d >= 8).sort((a, b) => b.d - a.d)[0], dn = d.filter(x => x.d <= -8).sort((a, b) => a.d - b.d)[0];
@@ -36,5 +36,8 @@ const advise = (E, pass, t, before = [], name = '') => { const out = [], n = ans
 const pace = (E, t) => E.sections.map((_, i) => { let n = 0, s = 0, ok = false; for (const [k, , r, w, , sec] of t.topics || []) if (k === i && sec != null) { ok = true; n += r + w; s += sec; } return ok && n ? s / n : null; });
 /* first and latest full tests side by side, or null when there are not two yet */
 const progress = (E, tests) => { const l = tests.filter(t => full(E, t)); if (l.length < 2) return null; const a = l[0], b = l[l.length - 1]; return { a, b, n: l.length, rows: [...E.sections.map((x, i) => ({ n: x.n, a: pc(share(E, a, i)), b: pc(share(E, b, i)) })), { n: 'All subjects', a: pc(a.s / E.total), b: pc(b.s / E.total) }] }; };
-return { progress, topics, advise, pace, full, share, answered };
+/* all finished tests of one student together, and the order of the leaderboard: tests passed, then average percentage, then the time of the best test */
+const stats = (E, tests) => { const n = tests.length, p = tests.filter(t => E.passed(t.cw)).length, b = tests.slice().sort((a, c) => c.s - a.s || a.t - c.t)[0]; return n ? { n, p, f: n - p, a: Math.round(tests.reduce((x, t) => x + t.s, 0) / n / E.total * 1000) / 10, s: b.s, t: b.t, m: b.mode, l: b.level || null } : { n: 0 }; };
+const order = (x, y) => !x.n - !y.n || (y.p - x.p) || (y.a - x.a) || (x.t - y.t) || 0;
+return { stats, order, progress, topics, advise, pace, full, share, answered };
 });

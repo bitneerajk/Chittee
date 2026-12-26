@@ -7,9 +7,10 @@ const Store = (() => {
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]);
   const shortName = n => { const p = n.trim().split(/\s+/), i = p.length > 1 && p[p.length - 1].match(/\p{L}/u); return p[0] + (i ? ' ' + i[0].toUpperCase() + '.' : ''); };
-  const best = (l, exam) => l.filter(a => a.exam === exam).sort((a, b) => b.s - a.s || a.t - b.t)[0];
+  const stat = (l, exam) => window.Analysis.stats(G.exam(exam), l.filter(a => a.exam === exam));
+  const LEAVE = 6e5;
   /* papers made in the browser: marked here from the seed */
-  const result = (run, ans, used) => { const E = G.exam(run.exam), p = E.paper(run.seed), cw = E.mark(p, ans), sum = used.reduce((a, b) => a + (b || 0), 0), gone = (Date.now() - run.t0 - (run.off || 0)) / 1000; return { id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, level: run.level || null, d: Date.now(), cw, topics: E.topics(p, ans, used), s: E.score(cw), t: Math.round(run.mode === 'exam' ? Math.min(E.time(run.level) * 60, Math.max(sum, gone)) : Math.max(sum, gone)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
+  const result = (run, ans, used, end = Date.now(), auto) => { const E = G.exam(run.exam), p = E.paper(run.seed), cw = E.mark(p, ans), sum = used.reduce((a, b) => a + (b || 0), 0), gone = (end - run.t0 - (run.off || 0)) / 1000; return { auto, id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, level: run.level || null, d: end, cw, topics: E.topics(p, ans, used), s: E.score(cw), t: Math.round(run.mode === 'exam' ? Math.min(E.time(run.level) * 60, Math.max(sum, gone)) : Math.max(sum, gone)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
   const browser = io => ({
     me: null,
     async signup({ name }) { this.me = { name, reg: {}, att: [], run: null }; await io.put('profile', { name, reg: {} }); },
@@ -17,7 +18,9 @@ const Store = (() => {
     async start(exam, mode, level) { const run = { id: uid(), exam, seed: newSeed(), v: G.VERSION, mode, level, t0: Date.now() }; this.me.run = run; return { run, paper: G.exam(exam).paper(run.seed) }; },
     async resume() { const r = this.me.run; return r.v === G.VERSION ? G.exam(r.exam).paper(r.seed) : null; },
     save(run) { return io.put('run', { run }); },
-    async finish(run, ans, used) { const a = result(run, ans, used); await io.put('a-' + a.id, a); this.me.att.push(a); this.me.run = null; await io.put('run', { run: null }); await io.score(this.me); return a.id; },
+    async finish(run, ans, used, end) { const a = result(run, ans, used, end, end ? true : null); await io.put('a-' + a.id, a); this.me.att.push(a); this.me.run = null; await io.put('run', { run: null }); await io.score(this.me); return a.id; },
+    /* a test left for 10 minutes is marked as completed */
+    async closeLeft() { const r = this.me && this.me.run; if (r && r.v === G.VERSION && r.ans && r.at && Date.now() - r.at > LEAVE) await this.finish(r, r.ans, r.used || [], r.at); },
     async drop() { this.me.run = null; await io.put('run', { run: null }); },
     async review(id) { const a = this.me.att.find(x => x.id === id); return a && a.v === G.VERSION ? { paper: G.exam(a.exam).paper(a.seed), ans: [...a.ans].map(c => c === '-' ? null : +c) } : null; },
     async analysis(exam) { return this.me.att.filter(a => a.exam === exam).map(a => ({ ...a, topics: a.topics || (a.v === G.VERSION ? G.exam(exam).topics(G.exam(exam).paper(a.seed), [...a.ans].map(c => c === '-' ? null : +c)) : null) })); },
@@ -37,17 +40,17 @@ const Store = (() => {
     let chain = Promise.resolve();
     const s = browser({
       put(k, v) { const w = chain.then(() => db.doc(mine + '/' + k).set(clean(v))); chain = w.catch(() => {}); return w; },
-      async score(m) { const all = {}; for (const a of m.att) { const b = best(m.att, a.exam); if (b) all[a.exam] = { s: b.s, t: b.t, m: b.mode, l: b.level || null }; } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
-      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return { name: v.name, s: b?.s, t: b?.t, m: b?.m || 'exam', l: b?.l, me: d.id === id }; }).filter(x => typeof x.s === 'number' && typeof x.t === 'number'); },
+      async score(m) { const all = {}; for (const a of m.att) { all[a.exam] = stat(m.att, a.exam); } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
+      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return b && { p: 0, n: 1, f: 1, a: 0, ...b, name: v.name, me: d.id === id }; }).filter(x => x && typeof x.s === 'number' && typeof x.t === 'number').sort(window.Analysis.order); },
       async clear(m) { await db.doc('scores/' + id).delete().catch(() => {}); for (const a of m.att) await db.doc(mine + '/a-' + a.id).delete(); await db.doc(mine + '/run').delete(); await db.doc(mine + '/profile').delete(); }
     });
-    s.mode = 'claude'; s.me = unpack(docs); return s;
+    s.mode = 'claude'; s.me = unpack(docs); await s.closeLeft().catch(() => {}); return s;
   }
   function local() {
     const K = 'practiceexams-v1'; let d = {}; try { d = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
     const w = () => { try { localStorage.setItem(K, JSON.stringify(d)); } catch {} };
-    const s = browser({ async put(k, v) { d[k] = JSON.parse(JSON.stringify(v)); w(); }, async score() {}, async board(exam) { const b = s.me && best(s.me.att, exam); return b ? [{ name: shortName(s.me.name), s: b.s, t: b.t, m: b.mode, l: b.level, me: true }] : []; }, async clear() { d = {}; w(); } });
-    s.mode = 'local'; s.me = unpack(d); return s;
+    const s = browser({ async put(k, v) { d[k] = JSON.parse(JSON.stringify(v)); w(); }, async score() {}, async board(exam) { const b = s.me && stat(s.me.att, exam); return b && b.n ? [{ ...b, name: shortName(s.me.name), me: true }] : []; }, async clear() { d = {}; w(); } });
+    s.mode = 'local'; s.me = unpack(d); s.closeLeft(); return s;
   }
   async function server() {
     const call = async (m, u, b) => { const r = await fetch('api/' + u, { method: m, headers: { 'content-type': 'application/json' }, body: b && JSON.stringify(b) }); const j = await r.json().catch(() => null); if (!r.ok || !j) throw Error(j?.error || 'The server could not be reached. Try again.'); return j; };
