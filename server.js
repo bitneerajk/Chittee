@@ -48,7 +48,7 @@ const profile = async u => { const l = await q('select * from tests where user_i
 /* in Exam mode the answers and solutions stay on the server until the test is finished */
 const sheet = t => { if (t.v !== Engine.VERSION) return null; const p = Engine.exam(t.exam).paper(Number(t.seed)); return t.mode === 'exam' && !t.finished ? p.map(({ a, steps, ...x }) => x) : p; };
 const answers = (E, a) => { if (!Array.isArray(a) || a.length !== E.count || a.some(x => x !== null && ![0, 1, 2, 3].includes(x))) throw new Oops(400, 'The answers could not be read.'); return a; };
-const secs = (E, u) => Math.round(E.sections.flatMap((s, i) => Array(s.q).fill(E.limit(i))).reduce((a, l, i) => a + Math.min(l, Math.max(0, Number(u?.[i]) || 0)), 0));
+const secs = (E, u) => Math.round(Math.min(E.minutes * 60, (Array.isArray(u) ? u.slice(0, E.count) : []).reduce((a, x) => a + Math.max(0, Number(x) || 0), 0)));   // saved time moves between questions, so only the whole test has a limit
 const mine = async req => { if (!/^[0-9a-f-]{36}$/.test(req.params.id)) throw new Oops(404, 'That test was not found.'); const t = (await q('select * from tests where id=$1 and user_id=$2', [req.params.id, req.user.id]))[0]; if (!t) throw new Oops(404, 'That test was not found.'); return t; };
 
 api.get('/me', h(async req => ({ me: req.user ? await profile(req.user) : null }), 1));
