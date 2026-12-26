@@ -7,7 +7,7 @@ const Store = (() => {
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]);
   const shortName = n => { const p = n.trim().split(/\s+/), i = p.length > 1 && p[p.length - 1].match(/\p{L}/u); return p[0] + (i ? ' ' + i[0].toUpperCase() + '.' : ''); };
-  const best = (l, exam) => l.filter(a => a.mode === 'exam' && a.exam === exam).sort((a, b) => b.s - a.s || a.t - b.t)[0];
+  const best = (l, exam) => l.filter(a => a.exam === exam).sort((a, b) => b.s - a.s || a.t - b.t)[0];
   /* papers made in the browser: marked here from the seed */
   const result = (run, ans, used) => { const E = G.exam(run.exam), cw = E.mark(E.paper(run.seed), ans); return { id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, d: Date.now(), cw, s: E.score(cw), t: Math.round(used.reduce((a, b) => a + (b || 0), 0)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
   const browser = io => ({
@@ -36,8 +36,8 @@ const Store = (() => {
     let chain = Promise.resolve();
     const s = browser({
       put(k, v) { const w = chain.then(() => db.doc(mine + '/' + k).set(clean(v))); chain = w.catch(() => {}); return w; },
-      async score(m) { const all = {}; for (const a of m.att) { const b = best(m.att, a.exam); if (b) all[a.exam] = { s: b.s, t: b.t }; } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
-      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return { name: v.name, s: b?.s, t: b?.t, me: d.id === id }; }).filter(x => typeof x.s === 'number' && typeof x.t === 'number'); },
+      async score(m) { const all = {}; for (const a of m.att) { const b = best(m.att, a.exam); if (b) all[a.exam] = { s: b.s, t: b.t, m: b.mode }; } if (Object.keys(all).length) try { await db.doc('scores/' + id).set({ name: shortName(m.name), best: all }); s.shared = true; } catch { s.shared = false; } },
+      async board(exam) { const r = await db.collection('scores').get(); return r.docs.map(d => { const v = d.data(), b = v.best ? v.best[exam] : exam === FIRST ? v : null; return { name: v.name, s: b?.s, t: b?.t, m: b?.m || 'exam', me: d.id === id }; }).filter(x => typeof x.s === 'number' && typeof x.t === 'number'); },
       async clear(m) { await db.doc('scores/' + id).delete().catch(() => {}); for (const a of m.att) await db.doc(mine + '/a-' + a.id).delete(); await db.doc(mine + '/run').delete(); await db.doc(mine + '/profile').delete(); }
     });
     s.mode = 'claude'; s.me = unpack(docs); return s;
@@ -45,7 +45,7 @@ const Store = (() => {
   function local() {
     const K = 'practiceexams-v1'; let d = {}; try { d = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
     const w = () => { try { localStorage.setItem(K, JSON.stringify(d)); } catch {} };
-    const s = browser({ async put(k, v) { d[k] = JSON.parse(JSON.stringify(v)); w(); }, async score() {}, async board(exam) { const b = s.me && best(s.me.att, exam); return b ? [{ name: shortName(s.me.name), s: b.s, t: b.t, me: true }] : []; }, async clear() { d = {}; w(); } });
+    const s = browser({ async put(k, v) { d[k] = JSON.parse(JSON.stringify(v)); w(); }, async score() {}, async board(exam) { const b = s.me && best(s.me.att, exam); return b ? [{ name: shortName(s.me.name), s: b.s, t: b.t, m: b.mode, me: true }] : []; }, async clear() { d = {}; w(); } });
     s.mode = 'local'; s.me = unpack(d); return s;
   }
   async function server() {

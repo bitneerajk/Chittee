@@ -13,7 +13,8 @@ create table if not exists enrolments(user_id uuid not null references users(id)
 create table if not exists tests(id uuid primary key, user_id uuid not null references users(id) on delete cascade, exam text not null default 'sainik-9', mode text not null, seed bigint not null, v int not null, started timestamptz not null default now(), state jsonb, finished timestamptz, cw jsonb, score int, secs int, ans jsonb);
 alter table tests add column if not exists exam text not null default 'sainik-9';
 create index if not exists tests_user on tests(user_id);
-create index if not exists tests_rank_exam on tests(exam, mode, score desc, secs) where finished is not null;
+create index if not exists tests_exam on tests(exam, user_id);
+drop index if exists tests_rank_exam;
 create unique index if not exists tests_one_open on tests(user_id) where finished is null;`;
 let q;
 async function connect() {
@@ -73,7 +74,8 @@ api.post('/tests/:id/finish', h(async req => { const t = await mine(req); if (t.
   const a = over ? (t.state?.ans || Array(E.count).fill(null)) : answers(E, req.body?.ans), cw = E.mark(E.paper(Number(t.seed)), a);
   const r = await q('update tests set finished=now(), cw=$2, score=$3, secs=$4, ans=$5, state=null where id=$1 and finished is null returning *', [t.id, JSON.stringify(cw), E.score(cw), secs(E, over ? t.state?.used : req.body?.used), JSON.stringify(a)]); return { attempt: att(r[0] || await mine(req)) }; }));
 api.delete('/tests/:id', h(async req => { const t = await mine(req); await q('delete from tests where id=$1 and finished is null and v<>$2', [t.id, Engine.VERSION]); return { ok: 1 }; }));
-api.get('/board/:exam', h(async req => { const E = examOf(req.params.exam); const r = await q(`select b.*, u.name from (select distinct on (user_id) user_id, score, secs from tests where exam=$1 and mode='exam' and finished is not null order by user_id, score desc, secs) b join users u on u.id=b.user_id order by score desc, secs limit 500`, [E.id]); return { board: r.map(x => ({ name: shortName(x.name), s: x.score, t: x.secs, me: x.user_id === req.user?.id })) }; }, 1));
+api.get('/board/:exam', h(async req => { const E = examOf(req.params.exam); /* each student's best finished test in either mode; students who have only started a test come last, without a score */
+  const r = await q(`select b.*, u.name from (select distinct on (user_id) user_id, mode, score, secs from tests where exam=$1 and (finished is not null or state is not null) order by user_id, score desc nulls last, secs) b join users u on u.id=b.user_id order by score desc nulls last, secs limit 1000`, [E.id]); return { board: r.map(x => ({ name: shortName(x.name), s: x.score, t: x.secs, m: x.mode, me: x.user_id === req.user?.id })) }; }, 1));
 api.use((_, res) => res.status(404).json({ error: 'Not found.' }));
 const port = process.env.PORT || 3000;
 connect().then(() => app.listen(port, () => console.log('PracticeExams is running on http://localhost:' + port))).catch(e => { console.error(e); process.exit(1); });
