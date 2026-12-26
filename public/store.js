@@ -15,7 +15,7 @@ const Store = (() => {
     me: null,
     async signup({ name }) { this.me = { name, reg: {}, att: [], run: null }; await io.put('profile', { name, reg: {} }); },
     async enrol(exam) { const reg = { ...this.me.reg, [exam]: Date.now() }; await io.put('profile', { name: this.me.name, reg }); this.me.reg = reg; },
-    async start(exam, mode, level) { const run = { id: uid(), exam, seed: newSeed(), v: G.VERSION, mode, level, t0: Date.now() }; this.me.run = run; return { run, paper: G.exam(exam).paper(run.seed) }; },
+    async start(exam, mode, level) { const E = G.exam(exam); if (mode === 'exam' && !window.Analysis.levels(E, this.me.att.filter(a => a.exam === exam)).find(l => l.id === (level || E.levels[0].id))?.open) throw Error('This level is not open for you yet.'); const run = { id: uid(), exam, seed: newSeed(), v: G.VERSION, mode, level, t0: Date.now() }; this.me.run = run; return { run, paper: G.exam(exam).paper(run.seed) }; },
     async resume() { const r = this.me.run; return r.v === G.VERSION ? G.exam(r.exam).paper(r.seed) : null; },
     save(run) { return io.put('run', { run }); },
     async finish(run, ans, used, end) { const a = result(run, ans, used, end, end ? true : null); await io.put('a-' + a.id, a); this.me.att.push(a); this.me.run = null; await io.put('run', { run: null }); await io.score(this.me); return a.id; },

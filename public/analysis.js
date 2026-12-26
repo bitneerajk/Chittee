@@ -39,5 +39,9 @@ const progress = (E, tests) => { const l = tests.filter(t => full(E, t)); if (l.
 /* all finished tests of one student together, oldest first (z, a and zt are the marks, percentage and time of the last one), and the order of the leaderboard: last test score, then tests passed, then the time of the last test */
 const stats = (E, tests) => { const n = tests.length, p = tests.filter(t => E.passed(t.cw)).length, b = tests.slice().sort((a, c) => c.s - a.s || a.t - c.t)[0]; return n ? { n, p, f: n - p, a: Math.round(tests[n - 1].s / E.total * 1000) / 10, s: b.s, t: b.t, m: b.mode, l: b.level || null, z: tests[n - 1].s, zt: tests[n - 1].t } : { n: 0 }; };
 const order = (x, y) => !x.n - !y.n || (y.z - x.z) || (y.p - x.p) || (x.zt - y.zt) || 0;
-return { stats, order, progress, topics, advise, pace, full, share, answered };
+/* a level opens when each of the last 3 Exam mode tests of this exam scored above 95% within that level's time. The first level is always open.
+   tests: this exam's finished tests, oldest first. run: how many tests in a row, up to the latest one, meet the rule */
+const NEED = 3, ABOVE = .95;
+const levels = (E, tests) => { const l = tests.filter(t => t.mode === 'exam'); return E.levels.map((v, i) => { let run = 0; for (let k = l.length - 1; k >= 0 && run < NEED && l[k].s / E.total > ABOVE && l[k].t <= v.minutes * 60; k--) run++; return { ...v, run, open: !i || run >= NEED }; }); };
+return { NEED, ABOVE, levels, stats, order, progress, topics, advise, pace, full, share, answered };
 });
