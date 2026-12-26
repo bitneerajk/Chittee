@@ -9,7 +9,7 @@ const Store = (() => {
   const shortName = n => { const p = n.trim().split(/\s+/), i = p.length > 1 && p[p.length - 1].match(/\p{L}/u); return p[0] + (i ? ' ' + i[0].toUpperCase() + '.' : ''); };
   const best = (l, exam) => l.filter(a => a.exam === exam).sort((a, b) => b.s - a.s || a.t - b.t)[0];
   /* papers made in the browser: marked here from the seed */
-  const result = (run, ans, used) => { const E = G.exam(run.exam), cw = E.mark(E.paper(run.seed), ans); return { id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, d: Date.now(), cw, s: E.score(cw), t: Math.round(used.reduce((a, b) => a + (b || 0), 0)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
+  const result = (run, ans, used) => { const E = G.exam(run.exam), cw = E.mark(E.paper(run.seed), ans), sum = used.reduce((a, b) => a + (b || 0), 0), gone = (Date.now() - run.t0 - (run.off || 0)) / 1000; return { id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, d: Date.now(), cw, s: E.score(cw), t: Math.round(run.mode === 'exam' ? Math.min(E.minutes * 60, Math.max(sum, gone)) : Math.max(sum, gone)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
   const browser = io => ({
     me: null,
     async signup({ name }) { this.me = { name, reg: {}, att: [], run: null }; await io.put('profile', { name, reg: {} }); },
@@ -58,7 +58,7 @@ const Store = (() => {
       async start(exam, mode) { const r = await call('POST', 'tests', { exam, mode }); this.me.run = r.run; paper = r.paper; return r; },
       async resume() { return (await call('GET', 'tests/' + this.me.run.id)).paper; },
       save(run) { return call('PUT', 'tests/' + run.id, { state: run }); },
-      async finish(run, ans, used) { const a = (await call('POST', 'tests/' + run.id + '/finish', { ans, used })).attempt; this.me.att.push(a); this.me.run = null; return a.id; },
+      async finish(run, ans, used) { const a = (await call('POST', 'tests/' + run.id + '/finish', { ans, used, off: run.off })).attempt; this.me.att.push(a); this.me.run = null; return a.id; },
       async drop() { await call('DELETE', 'tests/' + this.me.run.id); this.me.run = null; },
       review: id => call('GET', 'tests/' + id), board: async exam => (await call('GET', 'board/' + exam)).board,
       async remove(f) { await call('POST', 'remove', f); this.me = null; } };
