@@ -347,6 +347,8 @@ const exam = id => {
     paper(seed) { seedRnd(seed); return x.build(); },
     /* answers (null = blank) to [correct, wrong] for each section */
     mark(p, ans) { const cw = x.sections.map(() => [0, 0]); p.forEach((q, i) => { if (ans[i] != null) cw[q.s][ans[i] === q.a ? 0 : 1]++; }); return cw; },
+    /* one row for each topic: [section, topic, right, wrong, blank, seconds on answered questions, seconds on wrong ones] */
+    topics(p, ans, used) { const m = new Map(); p.forEach((q, i) => { const k = q.s + q.topic, r = m.get(k) || [q.s, q.topic, 0, 0, 0, used ? 0 : null, used ? 0 : null], a = ans[i], u = used ? Math.max(0, Math.round(Number(used[i]) || 0)) : 0; r[a == null ? 4 : a === q.a ? 2 : 3]++; if (used && a != null) { r[5] += u; if (a !== q.a) r[6] += u; } m.set(k, r); }); return [...m.values()]; },
     score: cw => cw.reduce((a, [c], i) => a + c * x.sections[i].m, 0) };
 };
 return { VERSION, exam, _parts: { M, I, E, N, seedRnd } };

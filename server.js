@@ -13,6 +13,7 @@ create table if not exists enrolments(user_id uuid not null references users(id)
 create table if not exists tests(id uuid primary key, user_id uuid not null references users(id) on delete cascade, exam text not null default 'sainik-9', mode text not null, seed bigint not null, v int not null, started timestamptz not null default now(), state jsonb, finished timestamptz, cw jsonb, score int, secs int, ans jsonb);
 alter table tests add column if not exists exam text not null default 'sainik-9';
 alter table tests add column if not exists total int;
+alter table tests add column if not exists topics jsonb;
 create index if not exists tests_user on tests(user_id);
 create index if not exists tests_exam on tests(exam, user_id);
 drop index if exists tests_rank_exam;
@@ -75,12 +76,15 @@ api.put('/tests/:id', h(async req => { const t = await mine(req), s = req.body?.
   const n = x => Number.isFinite(x) ? x : 0; await q('update tests set state=$2 where id=$1 and finished is null', [t.id, JSON.stringify({ q: Math.min(E.count - 1, Math.max(0, Math.floor(n(s.q)))), ans: answers(E, s.ans), used: Array.isArray(s.used) ? s.used.slice(0, E.count).map(x => x == null ? null : n(x)) : [], end: n(s.end), rev: s.rev ? 1 : 0, sol: s.sol ? 1 : 0, late: s.late ? 1 : 0, off: n(s.off), away: n(s.away), at: n(s.at) })]); return { ok: 1 }; }));
 api.post('/tests/:id/finish', h(async req => { const t = await mine(req); if (t.finished) return { attempt: att(t) }; if (t.v !== Engine.VERSION) throw new Oops(410, 'The question engine has changed since you started. Please start a new test.');
   const E = Engine.exam(t.exam), over = late(t);                      // too late: mark what was saved in time
-  const a = over ? (t.state?.ans || Array(E.count).fill(null)) : answers(E, req.body?.ans), cw = E.mark(E.paper(Number(t.seed)), a);
-  const used = secs(E, over ? t.state?.used : req.body?.used);
-  const r = await q('update tests set finished=now(), cw=$2, score=$3, secs=$4, ans=$5, total=$6, state=null where id=$1 and finished is null returning *', [t.id, JSON.stringify(cw), E.score(cw), used, JSON.stringify(a), whole(E, t, used, req.body?.off)]); return { attempt: att(r[0] || await mine(req)) }; }));
+  const a = over ? (t.state?.ans || Array(E.count).fill(null)) : answers(E, req.body?.ans), p = E.paper(Number(t.seed)), cw = E.mark(p, a);
+  const each = over ? t.state?.used : req.body?.used, used = secs(E, each);
+  const r = await q('update tests set finished=now(), cw=$2, score=$3, secs=$4, ans=$5, total=$6, topics=$7, state=null where id=$1 and finished is null returning *', [t.id, JSON.stringify(cw), E.score(cw), used, JSON.stringify(a), whole(E, t, used, req.body?.off), JSON.stringify(E.topics(p, a, Array.isArray(each) ? each : null))]); return { attempt: att(r[0] || await mine(req)) }; }));
 api.delete('/tests/:id', h(async req => { const t = await mine(req); await q('delete from tests where id=$1 and finished is null and v<>$2', [t.id, Engine.VERSION]); return { ok: 1 }; }));
+api.get('/analysis/:exam', h(async req => { const E = examOf(req.params.exam); return { tests: (await q('select * from tests where user_id=$1 and exam=$2 and finished is not null order by finished', [req.user.id, E.id])).map(t => ({ ...att(t), topics: t.topics })) }; }));
 api.get('/board/:exam', h(async req => { const E = examOf(req.params.exam); /* each student's best finished test in either mode; students who have only started a test come last, without a score */
   const r = await q(`select b.*, u.name from (select distinct on (user_id) user_id, mode, score, ${TOTAL} secs from tests where exam=$1 and (finished is not null or state is not null) order by user_id, score desc nulls last, ${TOTAL}) b join users u on u.id=b.user_id order by score desc nulls last, secs limit 1000`, [E.id]); return { board: r.map(x => ({ name: shortName(x.name), s: x.score, t: x.secs, m: x.mode, me: x.user_id === req.user?.id })) }; }, 1));
 api.use((_, res) => res.status(404).json({ error: 'Not found.' }));
 const port = process.env.PORT || 3000;
-connect().then(() => app.listen(port, () => console.log('PracticeExams is running on http://localhost:' + port))).catch(e => { console.error(e); process.exit(1); });
+/* tests finished before topics were recorded: worked out from their papers while this engine can still rebuild them */
+const fillTopics = async () => { for (const t of await q('select * from tests where finished is not null and topics is null and v=$1', [Engine.VERSION])) { const E = Engine.exam(t.exam); if (E) await q('update tests set topics=$2 where id=$1', [t.id, JSON.stringify(E.topics(E.paper(Number(t.seed)), t.ans))]); } };
+connect().then(fillTopics).then(() => app.listen(port, () => console.log('PracticeExams is running on http://localhost:' + port))).catch(e => { console.error(e); process.exit(1); });

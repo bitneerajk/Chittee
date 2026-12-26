@@ -23,6 +23,7 @@ Open http://localhost:3000. Data is kept in the `data` folder until you connect 
 - `public/topics.js`: Science and Social Science facts, one block for each syllabus topic. Add lines for more variety.
 - `public/facts.js`: English lists and some reasoning lists.
 - `public/app.js`, `public/index.html`: the pages.
+- `public/analysis.js`: the advice on the Analytics and result pages. Its rules are plain `if` lines, easy to change.
 - `public/store.js`: connects the pages to the server.
 - `server.js`: accounts, tests, marking, leaderboard.
 - `test-engine.js`: run `npm test` after every change to the engine or the facts.
