@@ -32,6 +32,9 @@ Open http://localhost:3000. Data is kept in the `data` folder until you connect 
 ## Opening the higher levels
 Beginner is open to everyone. A higher level opens when each of the student's last 3 Exam mode tests of that exam scored above 95%, in no more than that level's time. The rule is `levels`, `NEED` and `ABOVE` in `public/analysis.js`, and the server checks it when a test starts. It always looks at the latest 3 tests, so a level can close again. Learn mode tests are not counted.
 
+## Moving between sections
+The student picks the first section and can change section at any time. Every section continues from its first question that is not done. A question left open keeps the time already used on it (`part` in `app.js`), so leaving and coming back never gives extra time.
+
 ## Skipped questions
 When every question has been seen and exam time is left, the questions without an answer come back in a review round (`review2` in `app.js`). It has one clock, which is all the time left, and the student can move between the questions. What is still unanswered when time runs out counts as not attempted. In Learn mode only the questions skipped with "Skip for now" come back, because the others have shown their answers.
 
