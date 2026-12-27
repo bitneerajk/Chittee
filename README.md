@@ -58,6 +58,11 @@ An admin sees every student, their tests, answers and analysis, and can print a 
 
 Registration, results, ranks and the list pick it up by themselves. The site has no negative marking yet, so an exam that needs it also needs a change to `score` in `engine.js` and to the texts in `app.js`.
 
+## Languages of the paper
+A Class 6 paper can be built in English or Hindi. `public/lang/langs.js` is the list of languages. The paper is made in English and then translated sentence by sentence, so numbers, answers and marks are the same and a student can see the English text of a question. The Language section is not translated: Hindi has its own grammar questions in `public/lang/hi-language.js`. Letter puzzles (codes, dictionary order, letter series) keep English letters.
+
+`open: false` in the list means that only admin accounts can choose the language, so that a teacher can check it first. Change it to `true` to open it to students. To correct a translation, change the text in `public/lang/hi.js`. The top of `langs.js` explains how to add another language. `npm test` fails if a sentence has no translation.
+
 ## What a Class 6 paper contains
 Sections, topics and marks follow the AISSEE-2027 information bulletin (4.4.3 and Appendix II). A passage and 22 of the other 24 Language topics; two different questions from each of the 25 Mathematics topics, at most 10 one-step and at least 12 level 3; 25 Intelligence questions from all 7 topics; and all 22 General Knowledge topics. The topic on awards in `gk6.js` names recent winners, so check it every year.
 

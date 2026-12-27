@@ -2,7 +2,7 @@
    DATABASE_URL set  -> PostgreSQL (Neon, Render, any)
    DATABASE_URL empty -> a local database in ./data, for trying it on your own computer */
 const express = require('express'), crypto = require('crypto'), path = require('path'), { promisify } = require('util');
-const Engine = require('./public/engine.js'), Analysis = require('./public/analysis.js'), Who = require('./public/exams.js');
+const Engine = require('./public/engine.js'), Analysis = require('./public/analysis.js'), Who = require('./public/exams.js'), Langs = require('./public/lang/langs.js');
 const scrypt = promisify(crypto.scrypt), PROD = process.env.NODE_ENV === 'production', DAY = 864e5;
 const late = t => t.mode === 'exam' && Date.now() - new Date(t.started) > (Engine.exam(t.exam).time(t.level) + 5) * 60000;   // an exam closes 5 minutes after its full time
 
@@ -18,6 +18,7 @@ alter table tests add column if not exists exam text not null default 'sainik-9'
 alter table tests add column if not exists total int;
 alter table tests add column if not exists topics jsonb;
 alter table tests add column if not exists level text;
+alter table tests add column if not exists lang text;
 alter table tests add column if not exists seen timestamptz;
 alter table tests add column if not exists auto boolean not null default false;
 update tests set seen=greatest(started, to_timestamp(coalesce((state->>'at')::float8,0)/1000)) where seen is null and finished is null;
@@ -53,13 +54,14 @@ const newSession = async (res, id) => { const t = crypto.randomBytes(32).toStrin
 /* total: seconds from start to finish without breaks. Tests finished before it was recorded use their start and finish times */
 const TOTAL = "coalesce(total, greatest(secs, round(extract(epoch from finished - started))::int))";
 const whole = (E, t, used, off, end = Date.now()) => { const gone = Math.max(0, end - new Date(t.started)) / 1000; return t.mode === 'exam' ? Math.round(Math.min(E.time(t.level) * 60, Math.max(used, gone))) : Math.round(Math.max(used, gone - Math.max(0, Number(off) || 0) / 1000)); };
-const att = t => ({ auto: t.auto || undefined, id: t.id, exam: t.exam, mode: t.mode, level: t.level, d: +new Date(t.finished), cw: t.cw, s: t.score, t: t.total ?? Math.max(t.secs, Math.round((new Date(t.finished) - new Date(t.started)) / 1000)) });
-const open1 = t => ({ ...(t.state || {}), id: t.id, exam: t.exam, mode: t.mode, level: t.level, t0: +new Date(t.started) });
+const paperOf = t => Langs.paper(Engine.exam(t.exam), Number(t.seed), t.v, t.lang);
+const att = t => ({ auto: t.auto || undefined, lang: t.lang || undefined, id: t.id, exam: t.exam, mode: t.mode, level: t.level, d: +new Date(t.finished), cw: t.cw, s: t.score, t: t.total ?? Math.max(t.secs, Math.round((new Date(t.finished) - new Date(t.started)) / 1000)) });
+const open1 = t => ({ ...(t.state || {}), lang: t.lang || undefined, id: t.id, exam: t.exam, mode: t.mode, level: t.level, t0: +new Date(t.started) });
 const regs = async u => Object.fromEntries((await q('select exam, at from enrolments where user_id=$1', [u.id])).map(r => [r.exam, +new Date(r.at)]));
 const examOf = id => { const E = Engine.exam(String(id || '')); if (!E) throw new Oops(404, 'That exam was not found.'); return E; };
 /* A test left for 10 minutes is marked as completed with the answers saved so far. This runs when somebody asks for data, so an idle site does not keep the database awake */
 const LEAVE = 6e5, count = a => (a || []).filter(x => x != null).length;
-const complete = async (t, a, each, off, end, auto) => { const E = Engine.exam(t.exam), p = E.paper(Number(t.seed), t.v), cw = E.mark(p, a), used = secs(E, each, t.level);
+const complete = async (t, a, each, off, end, auto) => { const E = Engine.exam(t.exam), p = paperOf(t), cw = E.mark(p, a), used = secs(E, each, t.level);
   return (await q('update tests set finished=$8, cw=$2, score=$3, secs=$4, ans=$5, total=$6, topics=$7, auto=$9, state=null where id=$1 and (finished is null or auto) returning *', [t.id, JSON.stringify(cw), E.score(cw), used, JSON.stringify(a), whole(E, t, used, off, +end), JSON.stringify(E.topics(p, a, Array.isArray(each) ? each : null)), end, auto]))[0]; };
 let swept = 0;
 const closeLeft = async uid => { if (!uid) { if (Date.now() - swept < 3e4) return; swept = Date.now(); }
@@ -67,7 +69,7 @@ const closeLeft = async uid => { if (!uid) { if (Date.now() - swept < 3e4) retur
 const profile = async u => { await closeLeft(u.id); const l = await q('select * from tests where user_id=$1 order by coalesce(finished, now()), started', [u.id]), o = l.find(t => !t.finished); return { name: u.name, dob: u.dob, edu: u.edu, admin: u.admin || undefined, reg: await regs(u), att: l.filter(t => t.finished).map(att), run: o && o.state ? open1(o) : null }; };
 /* in Exam mode the answers and solutions stay on the server until the test is finished */
 const known = t => t.v >= Engine.OLDEST && t.v <= Engine.VERSION;   // the engine can still build this paper
-const sheet = t => { if (!known(t)) return null; const p = Engine.exam(t.exam).paper(Number(t.seed), t.v); return t.mode === 'exam' && !t.finished ? p.map(({ a, steps, ...x }) => x) : p; };
+const sheet = t => { if (!known(t)) return null; const p = paperOf(t); return t.mode === 'exam' && !t.finished ? Langs.closed(p) : p; };
 const answers = (E, a) => { if (!Array.isArray(a) || a.length !== E.count || a.some(x => x !== null && ![0, 1, 2, 3].includes(x))) throw new Oops(400, 'The answers could not be read.'); return a; };
 const secs = (E, u, l) => Math.round(Math.min(E.time(l) * 60, (Array.isArray(u) ? u.slice(0, E.count) : []).reduce((a, x) => a + Math.max(0, Number(x) || 0), 0)));   // saved time moves between questions, so only the whole test has a limit
 const list = (l, E) => Array.isArray(l) ? [...new Set(l)].filter(i => Number.isInteger(i) && i >= 0 && i < E.count) : [];   // question numbers
@@ -88,10 +90,11 @@ api.post('/remove', h(async (req, res) => { limit('rm' + req.user.id, 10); if (!
 api.post('/enrol', h(async req => { const E = examOf(req.body?.exam), u = req.user; if (!u.admin && !Who.done(u)) throw new Oops(403, 'Enter your date of birth and highest class passed first.'); if (!u.admin && !Who.fits(Who.LIST.find(x => x.id === E.id), u) && !(await regs(u))[E.id]) throw new Oops(403, 'This exam does not match your date of birth and class.'); await q('insert into enrolments(user_id,exam) values($1,$2) on conflict do nothing', [req.user.id, E.id]); return { reg: await regs(req.user) }; }));   // a payment check would go here
 api.post('/tests', h(async req => { const E = examOf(req.body?.exam); if (!(await regs(req.user))[E.id]) throw new Oops(403, 'Register for the exam first.'); await closeLeft(req.user.id); const mode = req.body?.mode === 'exam' ? 'exam' : 'learn', level = mode === 'exam' ? (E.levels.find(l => l.id === req.body?.level) || E.levels[0]).id : null;
   if (level && !Analysis.levels(E, (await q('select * from tests where user_id=$1 and exam=$2 and finished is not null order by finished', [req.user.id, E.id])).map(att)).find(l => l.id === level).open) throw new Oops(403, 'This level is not open for you yet. Reload the page to see what it needs.');
+  const lang = req.body?.lang && req.body.lang !== 'en' ? String(req.body.lang) : null; if (lang && !Langs.choices(E.id, req.user).some(l => l.id === lang)) throw new Oops(403, 'This language is not open yet. Choose another one.');
   await q('delete from tests where user_id=$1 and finished is null and state is null', [req.user.id]);
   if ((await q('select 1 from tests where user_id=$1 and finished is null', [req.user.id])).length) throw new Oops(409, 'You already have a test in progress. Reload the page to resume it.');
-  const t = (await q('insert into tests(id,user_id,exam,mode,seed,v,level,seen) values($1,$2,$3,$4,$5,$6,$7,now()) returning *', [crypto.randomUUID(), req.user.id, E.id, mode, crypto.randomBytes(4).readUInt32BE(), Engine.VERSION, level]))[0]; return { run: open1(t), paper: sheet(t) }; }));
-api.get('/tests/:id', h(async req => { const t = await mine(req); return { paper: sheet(t), ans: t.ans }; }));
+  const t = (await q('insert into tests(id,user_id,exam,mode,seed,v,level,lang,seen) values($1,$2,$3,$4,$5,$6,$7,$8,now()) returning *', [crypto.randomUUID(), req.user.id, E.id, mode, crypto.randomBytes(4).readUInt32BE(), Engine.VERSION, level, lang]))[0]; return { run: open1(t), paper: sheet(t) }; }));
+api.get('/tests/:id', h(async req => { const t = await mine(req); return { paper: sheet(t), ans: t.ans, lang: t.lang }; }));
 api.put('/tests/:id', h(async req => { const t = await mine(req), s = req.body?.state || {}, E = Engine.exam(t.exam); if (t.finished || late(t)) return { ok: 0 }; if (Date.now() - new Date(t.seen) > LEAVE && count(s.ans) <= count(t.state?.ans)) { await closeLeft(req.user.id); return { ok: 0 }; }
   const n = x => Number.isFinite(x) ? x : 0; await q('update tests set state=$2, seen=now() where id=$1 and finished is null', [t.id, JSON.stringify({ q: Math.min(E.count - 1, Math.max(0, Math.floor(n(s.q)))), ans: answers(E, s.ans), used: Array.isArray(s.used) ? s.used.slice(0, E.count).map(x => x == null ? null : n(x)) : [], end: n(s.end), rev: s.rev ? 1 : 0, sol: s.sol ? 1 : 0, late: s.late ? 1 : 0, off: n(s.off), part: Array.isArray(s.part) ? s.part.slice(0, E.count).map(x => x == null ? null : n(x)) : [], away: n(s.away), at: n(s.at), rnd: s.rnd ? 1 : 0, left: n(s.left), tot: n(s.tot), t1: n(s.t1), skip: list(s.skip, E), list: list(s.list, E) })]); return { ok: 1 }; }));
 api.post('/tests/:id/finish', h(async req => { let t = await mine(req); if (!known(t) && !t.finished) throw new Oops(410, 'The question engine has changed since you started. Please start a new test.');
@@ -120,9 +123,9 @@ api.get('/admin/students', adm(async req => { await closeLeft(); const E = examO
 api.get('/admin/students/:id', adm(async req => { const E = examOf(req.query.exam), u = (await q('select * from users where id=$1', [uuid(req.params.id)]))[0]; if (!u) throw new Oops(404, 'That student was not found.');
   const b = (await ranks(E)).filter(x => x.n), l = await q('select * from tests where user_id=$1 and exam=$2 order by finished', [u.id, E.id]), i = b.findIndex(x => x.user_id === u.id);
   return { student: { id: u.id, name: u.name, email: u.email, dob: u.dob, edu: u.edu, joined: +new Date(u.created), reg: await regs(u) }, tests: l.filter(t => t.finished).map(t => ({ ...att(t), topics: t.topics })), run: given(l.find(t => !t.finished)), rank: i < 0 ? null : { i: i + 1, n: b.length } }; }));
-api.get('/admin/tests/:id', adm(async req => { const t = (await q('select * from tests where id=$1 and finished is not null', [uuid(req.params.id)]))[0]; if (!t) throw new Oops(404, 'That test was not found.'); return { paper: sheet(t), ans: t.ans }; }));
+api.get('/admin/tests/:id', adm(async req => { const t = (await q('select * from tests where id=$1 and finished is not null', [uuid(req.params.id)]))[0]; if (!t) throw new Oops(404, 'That test was not found.'); return { paper: sheet(t), ans: t.ans, lang: t.lang }; }));
 api.use((_, res) => res.status(404).json({ error: 'Not found.' }));
 const port = process.env.PORT || 3000;
 /* tests finished before topics were recorded: worked out from their papers while this engine can still rebuild them */
-const fillTopics = async () => { for (const t of await q('select * from tests where finished is not null and topics is null and v>=$1', [Engine.OLDEST])) { const E = Engine.exam(t.exam); if (E) await q('update tests set topics=$2 where id=$1', [t.id, JSON.stringify(E.topics(E.paper(Number(t.seed), t.v), t.ans))]); } };
+const fillTopics = async () => { for (const t of await q('select * from tests where finished is not null and topics is null and v>=$1', [Engine.OLDEST])) { const E = Engine.exam(t.exam); if (E) await q('update tests set topics=$2 where id=$1', [t.id, JSON.stringify(E.topics(paperOf(t), t.ans))]); } };
 connect().then(fillTopics).then(() => app.listen(port, () => console.log('PracticeExams is running on http://localhost:' + port))).catch(e => { console.error(e); process.exit(1); });
