@@ -22,12 +22,19 @@ Open http://localhost:3000. Data is kept in the `data` folder until you connect 
 - `public/engine.js`: builds papers. Mathematics and Intelligence are calculated from templates.
 - `public/topics.js`: Science and Social Science facts, one block for each syllabus topic. Add lines for more variety.
 - `public/class6.js`: the Class 6 exam: Mathematics and Intelligence templates and the syllabus. `public/gk6.js` has its General Knowledge and `public/eng6.js` its English.
+- `public/more9.js`: more question styles and facts for Class 9.
 - `public/facts.js`: English lists and some reasoning lists.
 - `public/app.js`, `public/index.html`: the pages.
 - `public/analysis.js`: the advice on the Analytics and result pages. Its rules are plain `if` lines, easy to change.
 - `public/store.js`: connects the pages to the server.
 - `server.js`: accounts, tests, marking, leaderboard.
 - `test-engine.js`: run `npm test` after every change to the engine or the facts.
+
+## Who sees which exam
+Students give a date of birth and the highest class passed when they create an account. Older accounts are asked at the next visit. An exam's `who` in `public/exams.js` says which students it is for, for example `who: { born: ['2012-04-01', '2014-03-31'], edu: [7, null] }`. Leave `who` out for an exam that is open to everyone. The dates change every year. The server checks the same rule when a student registers. Exams a student has already registered for stay open, and admins see every exam.
+
+## Engine versions
+Each test stores the version of the engine that built it. Version 3 added the question styles and facts in `public/more9.js` to Class 9. Papers of version 2 are still built exactly as before, so old tests can be reviewed.
 
 ## Opening the higher levels
 Beginner is open to everyone. A higher level opens when each of the student's last 3 Exam mode tests of that exam scored above 95%, in no more than that level's time. The rule is `levels`, `NEED` and `ABOVE` in `public/analysis.js`, and the server checks it when a test starts. It always looks at the latest 3 tests, so a level can close again. Learn mode tests are not counted.

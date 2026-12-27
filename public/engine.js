@@ -1,13 +1,14 @@
 /* PracticeExams question engine.
    Engine.exam(id).paper(seed) always builds the same paper for the same seed; a new seed gives a new paper.
    Mathematics and Intelligence are calculated from templates. English comes from facts.js, and Science
-   and Social Science from topics.js. The syllabus tables at the end decide what goes into a paper. Raise VERSION whenever a change alters existing papers. */
+   and Social Science from topics.js. The syllabus tables at the end decide what goes into a paper. When a change alters existing papers,
+   raise VERSION and use the change only for the new version, as TABLES does, so tests taken earlier can still be opened. */
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./facts.js'), require('./topics.js'), require('./class6.js'));
-  else root.Engine = make(root.Facts, root.Topics, root.Class6);
-})(typeof self !== 'undefined' ? self : this, function (F, T, Class6) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./facts.js'), require('./topics.js'), require('./class6.js'), require('./more9.js'));
+  else root.Engine = make(root.Facts, root.Topics, root.Class6, root.More9);
+})(typeof self !== 'undefined' ? self : this, function (F, T, Class6, More9) {
 'use strict';
-const VERSION = 2;
+const VERSION = 3, OLDEST = 2;                                   // papers of every version from OLDEST can still be built
 let rnd;                                                       // seeded random source
 const seedRnd = a => { a >>>= 0; rnd = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -310,27 +311,35 @@ const SOC_CALC = { 'Locating places on the Earth': ['longitude', 'ist'] };
 const sigs = new Set();
 const fresh = make => { let q, k; for (let i = 0; i < 40; i++) { q = make(); k = q.q + '|' + (q.fig || '') + '|' + (/^(Which|Choose)/.test(q.q) ? q.o[q.a] : ''); if (!sigs.has(k)) break; } sigs.add(k); return q; };
 /* every topic once, then harder questions from random topics; at most 7 of the 50 are one-step questions and at least 16 are level 3 */
-const mathPaper = () => {
+const mathPaper = (MATHS, M) => {
   const heavy = m => { const k = Object.keys(m), w = k.flatMap(x => Array(m[x] === 1 ? 1 : 3).fill(x)); return pick(w); };
   const got = MATHS.map(([n, m]) => [n, m, heavy(m)]), lv = g => g[1][g[2]];
   for (const g of shuf(got.filter(g => lv(g) === 1))) if (got.filter(x => lv(x) === 1).length > 7) g[2] = pick(Object.keys(g[1]).filter(k => g[1][k] > 1));
   while (got.length < 50) { const need3 = got.filter(g => lv(g) === 3).length < 16 + ri(0, 3), spare = MATHS.flatMap(([n, m]) => Object.keys(m).filter(k => (need3 ? m[k] === 3 : m[k] === 2) && !got.some(g => g[2] === k)).map(k => [n, m, k])), few = n => got.filter(g => g[0] === n).length < 3, c = spare.filter(g => few(g[0])); got.push(pick(c.length ? c : spare)); }
   return shuf(got).map(g => ({ ...fresh(() => M[g[2]]()), topic: g[0], lv: lv(g) }));
 };
-const reasonPaper = () => shuf(REASON.flatMap(([n, c, m]) => some(Object.keys(m), c).map(k => [n, k, m[k]]))).map(([n, k, l]) => ({ ...fresh(() => I[k]()), topic: n, lv: l }));
-const englishPaper = used => { const p = pick(F.passages); return some(Object.keys(ENGLISH), 22).map(n => ({ ...fresh(() => E[pick([].concat(ENGLISH[n]))](used)), topic: n })).concat(shuf(p.q).map(q => Q('Comprehension Passage', q[0], opt(q[1], shuf(q[2])), [q[3]], null, p.t))); };
+const reasonPaper = (REASON, I) => shuf(REASON.flatMap(([n, c, m]) => some(Object.keys(m), c).map(k => [n, k, m[k]]))).map(([n, k, l]) => ({ ...fresh(() => I[k]()), topic: n, lv: l }));
+const englishPaper = (used, ENGLISH, E, passages) => { const p = pick(passages); return some(Object.keys(ENGLISH), 22).map(n => ({ ...fresh(() => E[pick([].concat(ENGLISH[n]))](used)), topic: n })).concat(shuf(p.q).map(q => Q('Comprehension Passage', q[0], opt(q[1], shuf(q[2])), [q[3]], null, p.t))); };
 /* one question from every topic; the kinds are shared out so that at least 13 of 25 need more than recall */
-const factPaper = (all, calc, used, mix) => {
+const factPaper = (all, calc, used, mix, N0 = N) => {
   const jobs = shuf(all).concat(some(all.filter(t => t.tabs.length > 1), 25 - all.length)).map(t => ({ t }));
   const give = (kind, n, ok) => shuf(jobs.filter(j => !j.kind && ok(j.t))).slice(0, n).forEach(j => { j.kind = kind; });
   give('calc', mix.calc, t => calc[t.name]); give('order', mix.order, t => t.events.length > 3); give('match', mix.match, t => t.tabs.some(b => b.match && b.rows.length > 3)); give('say', mix.say, t => t.says.length > 5); give('pair', mix.pair, t => t.tabs.some(b => b.match && b.rows.length > 3));
-  return jobs.map(({ t, kind }) => ({ ...fresh(() => kind === 'calc' ? N[pick(calc[t.name])]() : kind === 'order' ? N.chrono(t.events) : kind === 'match' ? matching(t, used) : kind === 'say' ? sayQ(t, used) : kind === 'pair' ? pairQ(t, used) : single(t, used)), topic: t.name, kind: kind || 'single' }));
+  return jobs.map(({ t, kind }) => ({ ...fresh(() => kind === 'calc' ? N0[pick(calc[t.name])]() : kind === 'order' ? N.chrono(t.events) : kind === 'match' ? matching(t, used) : kind === 'say' ? (mix.not && rnd() < .45 && notTrue(t, used) || sayQ(t, used)) : kind === 'pair' ? (mix.not && rnd() < .5 ? pairNot : pairQ)(t, used) : single(t, used)), topic: t.name, kind: kind || 'single' }));
 };
-function sainik9() {
-  sigs.clear(); const used = new Set();
-  return [mathPaper(), reasonPaper(), englishPaper(used),
-    factPaper(T.science, SCI_CALC, used, { calc: 4, order: 0, match: 4, say: 6, pair: 1 }),
-    factPaper(T.social, SOC_CALC, used, { calc: 1, order: 2, match: 4, say: 6, pair: 1 })].flatMap((l, s) => l.map(q => ({ s, ...q })));
+/* version 3: which statement is NOT true, and which pair is NOT matched correctly */
+const notTrue = (t, used) => { const no = t.says.filter(x => !x[0] && !used.has(x)), yes = t.says.filter(x => x[0]); if (!no.length || yes.length < 3) return null; const b = pick(no), c = some(yes, 3); used.add(b); return Q(t.name, 'Which statement is NOT true?', opt(b[1], c.map(x => x[1])), [b[2], ...c.map(x => x[2])]); };
+const pairNot = (t, used) => { const b = pick(t.tabs.filter(x => x.match)), c = some(b.rows, 4); c.forEach(r => used.add(r)); const f = (a, z) => `${a}: ${z}`; return Q(t.name, 'Which pair is NOT matched correctly?', opt(f(c[0][0], c[3][1]), [1, 2, 3].map(i => f(c[i][0], c[i][1]))), c.map(r => r[2] || f(r[0], r[1]) + '.')); };
+/* what each version of the Class 9 paper draws on. Version 3 adds more9.js and some Class 6 figure questions of the right level */
+const TABLES = {};
+const tables = v => TABLES[v] ||= v < 3 ? { MATHS, M, REASON, I, ENGLISH, E, passages: F.passages, science: T.science, social: T.social, SCI: SCI_CALC, SOC: SOC_CALC, N, sci: { calc: 4, order: 0, match: 4, say: 6, pair: 1 }, soc: { calc: 1, order: 2, match: 4, say: 6, pair: 1 } } : (() => {
+  const X = More9({ ri, pick, shuf, some, gcd, rd, fmt, rs, frac, sup, sg, opt, numOpt, Q, svg, tx, matchQ, stateQ, list, blank, AZ, BOYS, GIRLS }), add = (l, m) => l.map(([n, ...r]) => [n, ...r.slice(0, -1), { ...r[r.length - 1], ...m[n] }]);
+  const facts = l => l.map(t => { const x = X.facts.find(y => y.name === t.name); return x ? { name: t.name, tabs: [...t.tabs, ...x.tabs], says: [...t.says, ...x.says], events: [...t.events, ...x.events] } : t; }), calc = (m, l) => { const o = { ...m }; for (const t of l) if (X.CALC[t.name]) o[t.name] = [...(o[t.name] || []), X.CALC[t.name]]; return o; };
+  return { MATHS: add(MATHS, X.MATHS), M: { ...M, ...X.M }, REASON: add(REASON, X.REASON), I: { ...PAPERS['sainik-6']._parts.K, ...I, ...X.I }, ENGLISH: Object.fromEntries(Object.entries(ENGLISH).map(([n, k]) => [n, [].concat(k, X.ENGLISH[n] || [])])), E: { ...E, ...X.E }, passages: [...F.passages, ...X.passages], science: facts(T.science), social: facts(T.social), SCI: calc(SCI_CALC, T.science), SOC: calc(SOC_CALC, T.social), N: { ...N, ...X.N },
+    sci: { calc: 5, order: 0, match: 3, say: 6, pair: 2, not: 1 }, soc: { calc: 2, order: 2, match: 3, say: 6, pair: 2, not: 1 }, X }; })();
+function sainik9(v) {
+  sigs.clear(); const used = new Set(), t = tables(v);
+  return [mathPaper(t.MATHS, t.M), reasonPaper(t.REASON, t.I), englishPaper(used, t.ENGLISH, t.E, t.passages), factPaper(t.science, t.SCI, used, t.sci, t.N), factPaper(t.social, t.SOC, used, t.soc, t.N)].flatMap((l, s) => l.map(q => ({ s, ...q })));
 }
 /* ---------- exams: sections, marks and the function that builds a paper ---------- */
 const PAPERS = {
@@ -350,12 +359,12 @@ const exam = id => {
     passed: cw => x.sections.every((s, i) => cw[i][0] / s.q >= (x.pass || 0) - 1e-9), levels: Object.keys(lv).map(k => ({ id: k, name: names[k], minutes: lv[k] })),
     /* time is shared by marks, so a question's time = all the time x its marks / all the marks */
     limit: (s, l) => time(l) * 60 * x.sections[s].m / total,
-    paper(seed) { seedRnd(seed); return x.build(); },
+    paper(seed, v = VERSION) { seedRnd(seed); return x.build(v); },
     /* answers (null = blank) to [correct, wrong] for each section */
     mark(p, ans) { const cw = x.sections.map(() => [0, 0]); p.forEach((q, i) => { if (ans[i] != null) cw[q.s][ans[i] === q.a ? 0 : 1]++; }); return cw; },
     /* one row for each topic: [section, topic, right, wrong, blank, seconds on answered questions, seconds on wrong ones] */
     topics(p, ans, used) { const m = new Map(); p.forEach((q, i) => { const k = q.s + q.topic, r = m.get(k) || [q.s, q.topic, 0, 0, 0, used ? 0 : null, used ? 0 : null], a = ans[i], u = used ? Math.max(0, Math.round(Number(used[i]) || 0)) : 0; r[a == null ? 4 : a === q.a ? 2 : 3]++; if (used && a != null) { r[5] += u; if (a !== q.a) r[6] += u; } m.set(k, r); }); return [...m.values()]; },
     score: cw => cw.reduce((a, [c], i) => a + c * x.sections[i].m, 0) };
 };
-return { VERSION, exam, _parts: { M, I, E, N, seedRnd, six: PAPERS['sainik-6']._parts } };
+return { VERSION, OLDEST, exam, _parts: { M, I, E, N, seedRnd, tables, six: PAPERS['sainik-6']._parts } };
 });

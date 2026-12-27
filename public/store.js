@@ -8,27 +8,29 @@ const Store = (() => {
   const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]);
   const shortName = n => { const p = n.trim().split(/\s+/), i = p.length > 1 && p[p.length - 1].match(/\p{L}/u); return p[0] + (i ? ' ' + i[0].toUpperCase() + '.' : ''); };
   const stat = (l, exam) => window.Analysis.stats(G.exam(exam), l.filter(a => a.exam === exam));
+  const known = t => t.v >= G.OLDEST && t.v <= G.VERSION;   // the engine can still build this paper
   const LEAVE = 6e5;
   /* papers made in the browser: marked here from the seed */
-  const result = (run, ans, used, end = Date.now(), auto) => { const E = G.exam(run.exam), p = E.paper(run.seed), cw = E.mark(p, ans), sum = used.reduce((a, b) => a + (b || 0), 0), gone = (end - run.t0 - (run.off || 0)) / 1000; return { auto, id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, level: run.level || null, d: end, cw, topics: E.topics(p, ans, used), s: E.score(cw), t: Math.round(run.mode === 'exam' ? Math.min(E.time(run.level) * 60, Math.max(sum, gone)) : Math.max(sum, gone)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
+  const result = (run, ans, used, end = Date.now(), auto) => { const E = G.exam(run.exam), p = E.paper(run.seed, run.v), cw = E.mark(p, ans), sum = used.reduce((a, b) => a + (b || 0), 0), gone = (end - run.t0 - (run.off || 0)) / 1000; return { auto, id: run.id, exam: run.exam, seed: run.seed, v: run.v, mode: run.mode, level: run.level || null, d: end, cw, topics: E.topics(p, ans, used), s: E.score(cw), t: Math.round(run.mode === 'exam' ? Math.min(E.time(run.level) * 60, Math.max(sum, gone)) : Math.max(sum, gone)), ans: ans.map(x => x == null ? '-' : x).join('') }; };
   const browser = io => ({
     me: null,
-    async signup({ name }) { this.me = { name, reg: {}, att: [], run: null }; await io.put('profile', { name, reg: {} }); },
-    async enrol(exam) { const reg = { ...this.me.reg, [exam]: Date.now() }; await io.put('profile', { name: this.me.name, reg }); this.me.reg = reg; },
+    async signup({ name, dob, edu }) { this.me = { name, dob, edu, reg: {}, att: [], run: null }; await io.put('profile', { name, dob, edu, reg: {} }); },
+    async details({ dob, edu }) { await io.put('profile', { name: this.me.name, dob, edu, reg: this.me.reg }); Object.assign(this.me, { dob, edu }); },
+    async enrol(exam) { const reg = { ...this.me.reg, [exam]: Date.now() }; await io.put('profile', { name: this.me.name, dob: this.me.dob, edu: this.me.edu, reg }); this.me.reg = reg; },
     async start(exam, mode, level) { const E = G.exam(exam); if (mode === 'exam' && !window.Analysis.levels(E, this.me.att.filter(a => a.exam === exam)).find(l => l.id === (level || E.levels[0].id))?.open) throw Error('This level is not open for you yet.'); const run = { id: uid(), exam, seed: newSeed(), v: G.VERSION, mode, level, t0: Date.now() }; this.me.run = run; return { run, paper: G.exam(exam).paper(run.seed) }; },
-    async resume() { const r = this.me.run; return r.v === G.VERSION ? G.exam(r.exam).paper(r.seed) : null; },
+    async resume() { const r = this.me.run; return known(r) ? G.exam(r.exam).paper(r.seed, r.v) : null; },
     save(run) { return io.put('run', { run }); },
     async finish(run, ans, used, end) { const a = result(run, ans, used, end, end ? true : null); await io.put('a-' + a.id, a); this.me.att.push(a); this.me.run = null; await io.put('run', { run: null }); await io.score(this.me); return a.id; },
     /* a test left for 10 minutes is marked as completed */
-    async closeLeft() { const r = this.me && this.me.run; if (r && r.v === G.VERSION && r.ans && r.at && Date.now() - r.at > LEAVE) await this.finish(r, r.ans, r.used || [], r.at); },
+    async closeLeft() { const r = this.me && this.me.run; if (r && known(r) && r.ans && r.at && Date.now() - r.at > LEAVE) await this.finish(r, r.ans, r.used || [], r.at); },
     async drop() { this.me.run = null; await io.put('run', { run: null }); },
-    async review(id) { const a = this.me.att.find(x => x.id === id); return a && a.v === G.VERSION ? { paper: G.exam(a.exam).paper(a.seed), ans: [...a.ans].map(c => c === '-' ? null : +c) } : null; },
-    async analysis(exam) { return this.me.att.filter(a => a.exam === exam).map(a => ({ ...a, topics: a.topics || (a.v === G.VERSION ? G.exam(exam).topics(G.exam(exam).paper(a.seed), [...a.ans].map(c => c === '-' ? null : +c)) : null) })); },
+    async review(id) { const a = this.me.att.find(x => x.id === id); return a && known(a) ? { paper: G.exam(a.exam).paper(a.seed, a.v), ans: [...a.ans].map(c => c === '-' ? null : +c) } : null; },
+    async analysis(exam) { return this.me.att.filter(a => a.exam === exam).map(a => ({ ...a, topics: a.topics || (known(a) ? G.exam(exam).topics(G.exam(exam).paper(a.seed, a.v), [...a.ans].map(c => c === '-' ? null : +c)) : null) })); },
     board: exam => io.board(exam), async remove() { await io.clear(this.me); this.me = null; }
   });
   /* records saved before there was a list of exams belong to the first one */
   const FIRST = 'sainik-9', tag = r => r && { exam: FIRST, ...r };
-  const unpack = docs => { const p = docs.profile; return p ? { name: p.name, reg: typeof p.reg === 'object' && p.reg ? p.reg : p.reg ? { [FIRST]: p.reg } : {}, run: tag(docs.run?.run) || null, att: Object.keys(docs).filter(k => k.startsWith('a-')).map(k => tag(docs[k])).sort((a, b) => a.d - b.d) } : null; };
+  const unpack = docs => { const p = docs.profile; return p ? { name: p.name, dob: p.dob, edu: p.edu, reg: typeof p.reg === 'object' && p.reg ? p.reg : p.reg ? { [FIRST]: p.reg } : {}, run: tag(docs.run?.run) || null, att: Object.keys(docs).filter(k => k.startsWith('a-')).map(k => tag(docs[k])).sort((a, b) => a.d - b.d) } : null; };
 
   async function claude() {
     const db = await wait(window.claude.use('db'), 12000), user = db && await wait(window.claude.use('user'), 12000);
@@ -58,6 +60,7 @@ const Store = (() => {
     let paper = null;
     return { mode: 'server', me: first.me,
       async signup(f) { this.me = (await call('POST', 'signup', f)).me; }, async signin(f) { this.me = (await call('POST', 'signin', f)).me; }, async signout() { await call('POST', 'signout', {}); this.me = null; },
+      async details(f) { this.me = (await call('POST', 'details', f)).me; },
       async enrol(exam) { this.me.reg = (await call('POST', 'enrol', { exam })).reg; },
       async start(exam, mode, level) { const r = await call('POST', 'tests', { exam, mode, level }); this.me.run = r.run; paper = r.paper; return r; },
       async resume() { return (await call('GET', 'tests/' + this.me.run.id)).paper; },

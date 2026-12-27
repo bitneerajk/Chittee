@@ -1,5 +1,5 @@
 /* Run "npm test" after any change to the engine or the fact files. It fails if a paper breaks a rule. */
-const Engine = require('./public/engine.js'), TIMES = +process.argv[2] || 300;
+const Engine = require('./public/engine.js'), Who = require('./public/exams.js'), TIMES = +process.argv[2] || 300;
 /* for each exam: which sections may leave out a topic, how many one-step and level 3 questions Mathematics has, and how many fact questions must go beyond recall */
 const RULES = { 'sainik-9': { partial: [2], maths: 0, easy: 7, hard: 16, facts: s => s > 2, beyond: 26 }, 'sainik-6': { partial: [0], maths: 1, easy: 10, hard: 12, facts: s => s === 3, beyond: 13 } };
 let bad = 0;
@@ -19,4 +19,7 @@ for (const [id, R] of Object.entries(RULES)) {
   if (topics.some(t => Object.values(t).some(n => !n))) say('a topic never came up');
   console.log(id, { papers: TIMES, problems: bad - before, differentQuestions: all.size, sharedWithLastPaper: +(same / (TIMES - 1)).toFixed(1), mostShared: most, mathsOneStep: +(easy / TIMES).toFixed(1), mathsHard: +(hard / TIMES).toFixed(1), topicsUsed: topics.map(t => Object.values(t).filter(Boolean).length + '/' + Object.keys(t).length).join(' '), facts: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, +(v / TIMES).toFixed(1)])) });
 }
+/* who sees which exam */
+const sees = (dob, edu) => Who.LIST.filter(x => Who.fits(x, { dob, edu })).map(x => x.id).join();
+for (const [d, e, want] of [['2015-04-01', 5, 'sainik-6'], ['2017-03-31', 4, 'sainik-6'], ['2017-04-01', 4, ''], ['2015-03-31', 5, ''], ['2012-04-01', 8, 'sainik-9'], ['2014-03-31', 7, 'sainik-9'], ['2013-06-01', 6, ''], ['2014-04-01', 7, ''], ['1995-01-01', 15, ''], [null, 7, ''], ['2013-06-01', null, '']]) if (sees(d, e) !== want) { bad++; console.log('PROBLEM who', d, e, sees(d, e), 'should be', want); }
 process.exit(bad ? 1 : 0);
